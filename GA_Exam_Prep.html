@@ -446,6 +446,7 @@ body.coach-open .c-fab-x{opacity:1;transform:rotate(0)}
     </div>
     <div class="review-actions">
       <button class="export-btn" onclick="exportPDF()">&#8659; Export PDF</button>
+      <button class="export-btn" onclick="practiceMisconceptions()">&#8635; Practice misconceptions</button>
       <button class="clear-btn" onclick="clearAll()">&#10005; Clear All</button>
     </div>
     <div id="review-container"></div>
@@ -811,7 +812,7 @@ function submitFinalExam(){
   if(finalState.timerId){clearInterval(finalState.timerId);finalState.timerId=null;}
   const domainScore={};let total=0,correct=0;
   finalState.questions.forEach(function(q,i){
-    const picked=finalState.answers[i],isC=picked===q.correct;try{if(picked)srsRecord(q,isC);}catch(e){}
+    const picked=finalState.answers[i],isC=picked===q.correct;try{if(picked&&!isC)srsRecord(q,isC);}catch(e){}
     total++;if(isC)correct++;
     const dk=q._dk||'?';
     if(!domainScore[dk])domainScore[dk]={n:0,c:0,name:q._dn||q.topic};
@@ -1025,11 +1026,17 @@ function setConfidence(choice,ctx){
       if(r){
         r.guessed=(r.guessed||0)+1;
         r.b=(ctx.prevB===null?0:ctx.prevB);
-        r.due=Date.now()+SRS_DAYS[r.b]*86400000;
+        r.due=Date.now()+Math.min(SRS_DAYS[r.b],1)*86400000;
+        r.lastConf='guessed';
         m[id]=r;
       }
       if(!state.topicGuessed)state.topicGuessed={};
       state.topicGuessed[ctx.q.topic]=(state.topicGuessed[ctx.q.topic]||0)+1;
+    }catch(e){}
+  }else{
+    try{
+      var mk=srsAll(), idk=qid(ctx.q), rk=mk[idk];
+      if(rk){rk.lastConf='knew';mk[idk]=rk;}
     }catch(e){}
   }
   var node=document.getElementById('conf-'+ctx.k);
@@ -1046,6 +1053,22 @@ function setConfidence(choice,ctx){
   if(conf==='guessed')try{syncSend(true);}catch(e){}
 }
 
+function misconceptionQs(){
+  var m=srsAll(),out=[],seen={};
+  BANK.forEach(function(q){
+    if(seen[q.question])return;
+    var r=m[qid(q)];if(!r)return;
+    var bad=r.lastConf==='guessed'||(!r.lastConf&&(r.missed||0)>0);
+    if(bad){seen[q.question]=1;out.push(q);}
+  });
+  return out;
+}
+function practiceMisconceptions(){
+  var qs=misconceptionQs();
+  if(!qs.length){try{alert('No misconceptions yet. Miss one or mark a correct answer guessed.');}catch(e){}switchTab('practice');return;}
+  renderQs(shuffle(qs).slice(0,20),'Misconceptions');
+  switchTab('practice');
+}
 function buildRevFilters(){const sel=document.getElementById('rev-topic'),cur=sel.value;sel.innerHTML='<option value="">All topics</option>';[...new Set(state.reviewHistory.map(r=>r.topic))].forEach(t=>{const o=document.createElement('option');o.value=t;o.textContent=t;if(t===cur)o.selected=true;sel.appendChild(o);});}
 
 /* ================= Progress report ================= */

@@ -463,6 +463,7 @@ body.coach-open .c-fab-x{opacity:1;transform:rotate(0)}
     </div>
     <div class="review-actions">
       <button class="export-btn" onclick="exportPDF()">&#8659; Export PDF</button>
+      <button class="export-btn" onclick="practiceMisconceptions()">&#8635; Practice misconceptions</button>
       <button class="clear-btn" onclick="clearAll()">&#10005; Clear All</button>
     </div>
     <div id="review-container"></div>
@@ -1061,7 +1062,7 @@ function submitFinalExam(force){
   finalState.questions.forEach(function(q,i){
     if(q._unscored){ unscoredN++; return; }
     var picked=finalState.answers[i], isC=picked===q.correct;
-    try{ if(picked) srsRecord(q,isC); }catch(e){}
+    try{ if(picked&&!isC) srsRecord(q,isC); }catch(e){}
     scoredTotal++; if(isC) scoredCorrect++;
     var dk=q._dk||'?';
     if(!domainScore[dk]) domainScore[dk]={n:0,c:0,name:q._dn||'Mixed'};
@@ -1274,11 +1275,17 @@ function setConfidence(choiceRaw,idx){
       if(r){
         r.guessed=(r.guessed||0)+1;
         r.b=(p.prevB===null?0:p.prevB);
-        r.due=Date.now()+SRS_DAYS[r.b]*86400000;
+        r.due=Date.now()+Math.min(SRS_DAYS[r.b],1)*86400000;
+        r.lastConf='guessed';
         m[id]=r;
       }
       if(!state.topicGuessed)state.topicGuessed={};
       state.topicGuessed[q.topic]=(state.topicGuessed[q.topic]||0)+1;
+    }catch(e){}
+  }else{
+    try{
+      var qk=p.q||ps.qs[i], mk=srsAll(), idk=qid(qk), rk=mk[idk];
+      if(rk){rk.lastConf='knew';mk[idk]=rk;}
     }catch(e){}
   }
   ps.pend[i]=null;
@@ -1931,6 +1938,22 @@ function renderReview(){
     }).join('');
     return '<div class="review-card '+(r.isCorrect?'rc-c':'rc-w')+'"><div class="review-topic">'+fEscape(r.topic)+' &middot; '+(r.isCorrect?'&#10003; Correct':'&#10007; Incorrect')+(r.isCorrect&&r.conf==='guessed'?' &middot; <span class="rev-guess">guessed</span>':'')+'</div><div class="review-qtext">'+fEscape(r.question)+'</div><div class="review-opts">'+opts+'</div><div class="review-expl"><strong>Explanation:</strong> '+fEscape(r.explanation)+'</div></div>';
   }).join('');
+}
+function misconceptionQs(){
+  var m=srsAll(),out=[],seen={};
+  BANK.forEach(function(q){
+    if(seen[q.question])return;
+    var r=m[qid(q)];if(!r)return;
+    var bad=r.lastConf==='guessed'||(!r.lastConf&&(r.missed||0)>0);
+    if(bad){seen[q.question]=1;out.push(q);}
+  });
+  return out;
+}
+function practiceMisconceptions(){
+  var qs=misconceptionQs();
+  if(!qs.length){try{alert('No misconceptions yet. Miss one or mark a correct answer guessed.');}catch(e){}switchTab('practice');return;}
+  renderQs(shuffle(qs).slice(0,20),'Misconceptions');
+  switchTab('practice');
 }
 function clearAll(){if(!confirm('Clear all progress and review history? This cannot be undone.'))return;state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},topicGuessed:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{},confAsked:0,confAnswered:0};initPools();save();updateStats();document.getElementById('questions-container').innerHTML='';renderReview();}
 

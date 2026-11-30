@@ -61,6 +61,9 @@ assert.match(gaHtml, /safe-area-inset-bottom/, 'GA safe-area padding');
 assert.match(gaHtml, /prefers-reduced-motion/, 'GA reduced motion respected');
 assert.match(gaHtml, /aria-label','Did you know this answer or guess\?'/, 'GA prompt group label');
 assert.match(gaHtml, /note.setAttribute\('role','status'\)/, 'GA note status');
+assert.match(gaHtml, /Practice misconceptions/, 'GA misconceptions button');
+assert.match(gaHtml, /if\(picked&&!isC\)/, 'GA mock records misses only');
+assert.match(gaHtml, /Math\.min\(SRS_DAYS\[r\.b\],1\)/, 'GA guessed due within a day');
 const mdSyncUrl = mdHtml.match(/var IHUB_SYNC_URL='([^']+)'/)[1];
 assert.equal(gaHtml.includes(mdSyncUrl), true);
 assert.match(indexHtml, /href="GA_Exam_Prep\.html"/);
@@ -493,6 +496,15 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   assert.equal(hist[0].conf, 'knew', 'GA knew recorded');
   assert.equal(st.topicGuessed[q.topic], undefined, 'GA knew is not a guess');
 
+  const high = page.__bank[20];
+  page.srsAll()[page.qid(high)] = { b: 4, seen: 4, missed: 0, due: 0 };
+  page.setConfidence('guessed', { q: high, prevB: 4, id: 'h4', k: 'hz', done: false });
+  const hr = page.srsGet(high);
+  assert.equal(hr.b, 4, 'GA guessed high box is kept');
+  assert.equal(hr.lastConf, 'guessed', 'GA last confidence is stored');
+  const highDays = (hr.due - Date.now()) / 86400000;
+  assert.ok(highDays >= 0 && highDays <= 1.01, 'GA guessed high box is due within a day, got ' + highDays);
+
   const fresh = page.__bank[3];
   delete page.srsAll()[page.qid(fresh)];
   page.srsRecord(fresh, true);
@@ -501,11 +513,36 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   const syncBodies = [];
   page.fetch = function (url, opts) { syncBodies.push(opts && opts.body); return { then: function () { return this; }, catch: function () { return this; } }; };
   page.syncPut({ on: true, name: 'Ada', sentTotal: st.total, sentExams: 0, tried: Date.now() });
+  st.topicGuessed = {};
   page.setConfidence('guessed', fctx);
   assert.equal(syncBodies.length, 1, 'GA a guess sends its own sync');
   assert.equal(JSON.parse(syncBodies[0]).summary.guessed, 1, 'GA forced sync carries the guess');
   assert.equal(page.srsGet(fresh).b, 0, 'GA guessed first answer returns to box 0');
   assert.equal(page.srsGet(fresh).guessed, 1, 'GA guessed first answer counted');
+
+  const mis = page.__bank[21], guessed = page.__bank[23], solid = page.__bank[22];
+  page.srsAll()[page.qid(mis)] = { b: 1, seen: 1, missed: 1, due: 0 };
+  page.srsAll()[page.qid(guessed)] = { b: 2, seen: 2, missed: 0, due: 0, lastConf: 'guessed' };
+  page.srsAll()[page.qid(solid)] = { b: 3, seen: 3, missed: 0, due: 0, lastConf: 'knew' };
+  const misSet = page.misconceptionQs().map(function (x) { return x.question; });
+  assert.ok(misSet.includes(mis.question), 'GA misconceptions include an old miss');
+  assert.ok(misSet.includes(guessed.question), 'GA misconceptions include a guess');
+  assert.equal(misSet.includes(solid.question), false, 'GA misconceptions exclude known answers');
+
+  const mq = page.__bank[24];
+  page.srsAll()[page.qid(mq)] = { b: 2, seen: 2, missed: 0, due: 0 };
+  const fs = page.__final();
+  fs.questions = [Object.assign({}, mq, { _unscored: false, _dk: '1' })];
+  fs.answers = { 0: mq.correct };
+  fs.submitted = false;
+  fs.timerId = null;
+  try { page.submitFinalExam(); } catch (e) {}
+  assert.equal(page.srsGet(mq).b, 2, 'GA mock correct does not advance the box');
+  fs.submitted = false;
+  fs.questions = [Object.assign({}, mq, { _unscored: false, _dk: '1' })];
+  fs.answers = { 0: 'Z' };
+  try { page.submitFinalExam(); } catch (e) {}
+  assert.equal(page.srsGet(mq).b, 0, 'GA mock miss still resets the box');
 
   st.total = 40;
   st.topicScores = {}; st.topicGuessed = {};

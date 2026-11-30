@@ -37,6 +37,9 @@ for (const [name, html] of [['MD', mdHtml], ['VA', vaHtml]]) {
   assert.match(html, /prefers-reduced-motion/, name + ' reduced motion respected');
   assert.match(html, /role="group" aria-label="Did you know this answer or guess\?" tabindex="-1"/, name + ' prompt group');
   assert.match(html, /class="conf-done[^"]*" role="status" tabindex="-1"/, name + ' note status');
+  assert.match(html, /Practice misconceptions/, name + ' misconceptions button');
+  assert.match(html, /if\(picked&&!isC\)/, name + ' mock records misses only');
+  assert.match(html, /Math\.min\(SRS_DAYS\[r\.b\],1\)/, name + ' guessed due within a day');
 }
 
 function boot(html, stateCode) {
@@ -581,6 +584,47 @@ function confidenceChecks(page, label) {
   page.setConfidence('guessed');
   assert.equal(page.srsGet(fresh).b, 0, label + ' guessed first answer returns to box 0');
   assert.equal(page.srsGet(fresh).guessed, 1, label + ' guessed first answer is counted');
+
+  /* A guessed high-box answer keeps its box but comes back within a day. */
+  const high = page.__bank[20];
+  page.srsAll()[page.qid(high)] = { b: 4, seen: 4, missed: 0, due: 0 };
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.confAsked = 0; st.confAnswered = 0;
+  hist.length = 0;
+  page.practiceSet = { qs: [high], i: 0, label: '', uid: 'high', orders: [], picks: [], done: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, high.correct, high.correct, 'high-0');
+  page.setConfidence('guessed');
+  const hr = page.srsGet(high);
+  assert.equal(hr.b, 4, label + ' guessed high box is kept');
+  assert.equal(hr.lastConf, 'guessed', label + ' last confidence is stored');
+  const highDays = (hr.due - Date.now()) / 86400000;
+  assert.ok(highDays >= 0 && highDays <= 1.01, label + ' guessed high box is due within a day, got ' + highDays);
+
+  /* Misconceptions practice pulls guesses and unprompted misses only. */
+  const mis = page.__bank[21], guessed = page.__bank[23], solid = page.__bank[22];
+  page.srsAll()[page.qid(mis)] = { b: 1, seen: 1, missed: 1, due: 0 };
+  page.srsAll()[page.qid(guessed)] = { b: 2, seen: 2, missed: 0, due: 0, lastConf: 'guessed' };
+  page.srsAll()[page.qid(solid)] = { b: 3, seen: 3, missed: 0, due: 0, lastConf: 'knew' };
+  page.practiceMisconceptions();
+  const misSet = page.practiceSet.qs.map(function (x) { return x.question; });
+  assert.ok(misSet.includes(mis.question), label + ' misconceptions include an old miss');
+  assert.ok(misSet.includes(guessed.question), label + ' misconceptions include a guess');
+  assert.equal(misSet.includes(solid.question), false, label + ' misconceptions exclude known answers');
+
+  /* Mock exams record misses only, never lucky corrects. */
+  const mockQ = page.__bank[24];
+  page.srsAll()[page.qid(mockQ)] = { b: 2, seen: 2, missed: 0, due: 0 };
+  const fs = page.__final();
+  fs.questions = [Object.assign({}, mockQ, { _unscored: false, _dk: '1' })];
+  fs.answers = { 0: mockQ.correct };
+  fs.submitted = false; fs.timerId = null;
+  try { page.submitFinalExam(true); } catch (e) {}
+  assert.equal(page.srsGet(mockQ).b, 2, label + ' mock correct does not advance the box');
+  fs.submitted = false;
+  fs.questions = [Object.assign({}, mockQ, { _unscored: false, _dk: '1' })];
+  fs.answers = { 0: 'Z' };
+  try { page.submitFinalExam(true); } catch (e) {}
+  assert.equal(page.srsGet(mockQ).b, 0, label + ' mock miss still resets the box');
 
   /* A pending prompt belongs to its own card. */
   const q2 = page.__bank[4];
