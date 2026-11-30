@@ -1118,7 +1118,8 @@ function updateStats(){
   const weak=getWeak(),el=document.getElementById('weak-tags');if(el)el.innerHTML=weak.length?weak.map(t=>`<span class="weak-tag">${t}</span>`).join(''):'<em>No weak spots yet!</em>';
   const badge=document.getElementById('rev-badge');if(badge){const n=state.reviewHistory.length;badge.style.display=n>0?'inline':'none';badge.textContent=n>99?'99+':n;}
 }
-function getWeak(){return trackTopics().filter(t=>{const s=state.topicScores[t];return s&&s.total>=2&&s.correct/s.total<0.7;});}
+function knownCorrect(tp){var s=state.topicScores[tp],g=state.topicGuessed||{};return s?Math.max(0,s.correct-(g[tp]||0)):0;}
+function getWeak(){return trackTopics().filter(t=>{const s=state.topicScores[t];return s&&s.total>=2&&knownCorrect(t)/s.total<0.7;});}
 function setMode(m){state.mode=m;document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));document.getElementById('mode-'+m).classList.add('active');document.getElementById('topic-section').style.display=m==='topic'?'block':'none';document.getElementById('weak-info').style.display=m==='weak'?'block':'none';updateStats();}
 function buildTopics(){document.getElementById('topic-section').innerHTML='<div class="section-label" style="margin-bottom:10px">Select a chapter</div>'+TOPIC_GROUPS.map(g=>`<div class="topic-group"><div class="topic-group-label">${g.group}</div><div class="topic-grid">${g.topics.map(t=>`<button class="topic-btn${state.selectedTopic===t.label?' active':''}" data-label="${t.label.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}" onclick="selTopic(this.dataset.label,this)"><span class="ch-badge">${t.ch}</span>${t.label}</button>`).join('')}</div></div>`).join('');}
 function selTopic(l,b){state.selectedTopic=l;document.querySelectorAll('.topic-btn').forEach(x=>x.classList.remove('active'));b.classList.add('active');}
@@ -1204,8 +1205,20 @@ function paintPractice(){
   });
   var prev=document.getElementById('prac-prev');
   var next=document.getElementById('prac-next');
-  if(prev) prev.addEventListener('click',function(){ if(ps.i>0){ ps.i--; paintPractice(); window.scrollTo({top:0,behavior:'smooth'}); }});
-  if(next) next.addEventListener('click',function(){ if(!ps.done[ps.i]||ps.i>=ps.qs.length-1)return; ps.i++; paintPractice(); window.scrollTo({top:0,behavior:'smooth'}); });
+  if(prev) prev.addEventListener('click',function(){ if(ps.i>0){ ps.i--; paintPractice(); scrollPracticeCard(); }});
+  if(next) next.addEventListener('click',function(){ if(!ps.done[ps.i]||ps.i>=ps.qs.length-1)return; ps.i++; paintPractice(); scrollPracticeCard(); });
+}
+function scrollPracticeCard(){
+  var ps=practiceSet;
+  if(ps){
+    var c=document.getElementById('conf-'+ps.uid+'-'+ps.i);
+    if(c&&typeof c.scrollIntoView==='function'){try{c.scrollIntoView({block:'center',behavior:'smooth'});return;}catch(e){}}
+  }
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function revealConf(k){
+  var c=document.getElementById('conf-'+k);
+  if(c&&typeof c.scrollIntoView==='function'){try{c.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}}
 }
 function renderQs(qs,label){
   practiceSet={qs:qs,i:0,label:label||'',uid:Date.now(),orders:[],picks:[],done:[],confs:[],pend:[]};
@@ -1233,6 +1246,7 @@ function ans(btn,chosen,correct,k){const q=QDB[k];if(!q)return;
   }
   const ex=document.getElementById('ex-'+k);if(ex&&typeof coachAddAskButton==='function')try{coachAddAskButton(ex,q);}catch(_){}
   updateStats();save();try{practiceNote(chosen);}catch(e){}
+  if(ok)setTimeout(function(){revealConf(k);},80);
 }
 
 /* Confidence on a correct answer. The answer is recorded as knowledge first, so
@@ -1559,7 +1573,7 @@ function todaySessions7(){
 function todaySize(){var p=null;try{p=planPace();}catch(e){} var n=p?p.perDay:20; return Math.max(10,Math.min(40,n));}
 function todayRank(){
   return OUTLINE_WEIGHTS.map(function(d){
-    var t=0,c=0; d.topics.forEach(function(tp){var s=state.topicScores[tp];if(s){t+=s.total;c+=s.correct;}});
+    var t=0,c=0; d.topics.forEach(function(tp){var s=state.topicScores[tp];if(s){t+=s.total;c+=knownCorrect(tp);}});
     var acc=(c+SHRINK_N*GUESS)/(t+SHRINK_N);
     var avail=BANK.filter(function(q){return d.topics.indexOf(q.topic)>=0;}).length;
     return {d:d,lost:d.weight*(1-acc),pct:t?Math.round(c/t*100):null,avail:avail};

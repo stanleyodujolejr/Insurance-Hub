@@ -429,6 +429,9 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   assert.ok(after.practice < before.practice, 'GA guessed answers lower readiness');
   assert.equal(page.totalGuessed(), 10, 'GA totalGuessed');
   assert.match(page.progReportText(), /Guessed right: 10 /, 'GA report line');
+  assert.ok(page.getWeak().indexOf(topic) >= 0, 'GA guessed topic counts as weak');
+  const rankRow = page.todayRank().filter(function (r) { return r.d.topics.indexOf(topic) >= 0; })[0];
+  assert.equal(rankRow && rankRow.pct, 50, 'GA guessed answers lower the today rank');
 
   const hist = st.reviewHistory;
   hist.length = 0;
@@ -457,6 +460,36 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   assert.equal(st.topicGuessed[q.topic], 1, 'GA topic guess counted');
   page.setConfidence('guessed', ctx);
   assert.equal(st.topicGuessed[q.topic], 1, 'GA confidence applies once');
+
+  hist.length = 0;
+  hist.push({ ...base, id: 'k1', question: 'knew one', userAnswer: 'A', isCorrect: true, conf: null });
+  st.topicGuessed = {};
+  page.srsAll()[id] = { b: 1, seen: 1, missed: 0, due: 0 };
+  const kctx = { q: q, prevB: 1, id: 'k1', k: 'kz', done: false };
+  page.setConfidence('knew', kctx);
+  assert.equal(page.srsGet(q).b, 1, 'GA knew leaves the box alone');
+  assert.equal(hist[0].conf, 'knew', 'GA knew recorded');
+  assert.equal(st.topicGuessed[q.topic], undefined, 'GA knew is not a guess');
+
+  const fresh = page.__bank[3];
+  delete page.srsAll()[page.qid(fresh)];
+  page.srsRecord(fresh, true);
+  const fctx = { q: fresh, prevB: null, id: 'f1', k: 'fz', done: false };
+  page.setConfidence('guessed', fctx);
+  assert.equal(page.srsGet(fresh).b, 0, 'GA guessed first answer returns to box 0');
+  assert.equal(page.srsGet(fresh).guessed, 1, 'GA guessed first answer counted');
+
+  st.total = 40;
+  st.topicScores = {}; st.topicGuessed = {};
+  st.topicScores[topic] = { total: 5, correct: 5 };
+  st.topicGuessed[topic] = 9;
+  const floor = page.readiness();
+  assert.ok(floor && floor.practice >= 0, 'GA readiness never goes negative');
+
+  const persisted = Object.keys(page.__store).map(function (k) {
+    try { return JSON.parse(page.__store[k]); } catch (e) { return null; }
+  }).filter(function (v) { return v && v.topicGuessed; })[0];
+  assert.ok(persisted, 'GA topicGuessed saved');
 })();
 
 console.log('ga-exam-check: ok', page.__bank.length, 'questions');

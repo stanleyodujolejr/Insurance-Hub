@@ -483,6 +483,9 @@ function confidenceChecks(page, label) {
   assert.ok(after.practice < before.practice, label + ' guessed answers lower readiness');
   assert.equal(page.totalGuessed(), 10, label + ' totalGuessed');
   assert.match(page.progReportText(), /Guessed right: 10 /, label + ' report line');
+  assert.ok(page.getWeak().indexOf(topic) >= 0, label + ' guessed topic counts as weak');
+  const rankRow = page.todayRank().filter(function (r) { return r.d.topics.indexOf(topic) >= 0; })[0];
+  assert.equal(rankRow && rankRow.pct, 50, label + ' guessed answers lower the today rank');
 
   const hist = page.__hist();
   hist.length = 0;
@@ -519,6 +522,75 @@ function confidenceChecks(page, label) {
   assert.match(page.document.getElementById('questions-container').innerHTML, /Marked guessed/, label + ' prompt replaced by the note');
   page.setConfidence('guessed');
   assert.equal(st.topicGuessed[q.topic], 1, label + ' confidence applies once');
+
+  /* A wrong answer never asks. */
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {};
+  hist.length = 0;
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'wrong', orders: [], picks: [], done: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct === 'A' ? 'B' : 'A', q.correct, 'wrong-0');
+  assert.equal(/class="conf"/.test(page.document.getElementById('questions-container').innerHTML), false, label + ' no prompt after a wrong answer');
+
+  /* "I knew it" leaves the advance in place. */
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {};
+  hist.length = 0;
+  page.srsAll()[id] = { b: 1, seen: 1, missed: 0, due: 0 };
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'knew', orders: [], picks: [], done: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'knew-0');
+  page.setConfidence('knew');
+  assert.equal(page.srsGet(q).b, 2, label + ' knew keeps the advance');
+  assert.equal(st.topicGuessed[q.topic], undefined, label + ' knew is not a guess');
+  assert.equal(hist[0].conf, 'knew', label + ' knew recorded on the entry');
+  assert.match(page.document.getElementById('questions-container').innerHTML, /Marked as known/, label + ' knew note');
+
+  /* A guessed first answer lands on box 0, not box 1. */
+  const fresh = page.__bank[3];
+  delete page.srsAll()[page.qid(fresh)];
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {};
+  hist.length = 0;
+  page.practiceSet = { qs: [fresh], i: 0, label: '', uid: 'fresh', orders: [], picks: [], done: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, fresh.correct, fresh.correct, 'fresh-0');
+  assert.equal(page.srsGet(fresh).b, 1, label + ' first correct lands on box 1');
+  page.setConfidence('guessed');
+  assert.equal(page.srsGet(fresh).b, 0, label + ' guessed first answer returns to box 0');
+  assert.equal(page.srsGet(fresh).guessed, 1, label + ' guessed first answer is counted');
+
+  /* A pending prompt belongs to its own card. */
+  const q2 = page.__bank[4];
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {};
+  hist.length = 0;
+  page.srsAll()[id] = { b: 0, seen: 1, missed: 0, due: 0 };
+  page.srsAll()[page.qid(q2)] = { b: 0, seen: 1, missed: 0, due: 0 };
+  page.practiceSet = { qs: [q, q2], i: 0, label: '', uid: 'nav', orders: [], picks: [], done: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'nav-0');
+  page.practiceSet.i = 1;
+  page.paintPractice();
+  page.ans(null, q2.correct, q2.correct, 'nav-1');
+  page.setConfidence('guessed', 1);
+  page.practiceSet.i = 0;
+  page.paintPractice();
+  let navHtml = page.document.getElementById('questions-container').innerHTML;
+  assert.match(navHtml, /class="conf"/, label + ' pending prompt survives navigation');
+  assert.equal(/Marked guessed/.test(navHtml), false, label + ' note stays on its own card');
+  assert.equal(page.srsGet(q2).b, 0, label + ' second card guess was undone');
+  page.setConfidence('guessed', 0);
+  assert.match(page.document.getElementById('questions-container').innerHTML, /Marked guessed/, label + ' first card resolves on its own');
+
+  const persisted = Object.keys(page.__store).map(function (k) {
+    try { return JSON.parse(page.__store[k]); } catch (e) { return null; }
+  }).filter(function (v) { return v && v.topicGuessed; })[0];
+  assert.ok(persisted, label + ' topicGuessed saved');
+
+  /* Shrink-to-guessing floors a topic at zero, never below. */
+  st.total = 40;
+  st.topicScores = {}; st.topicGuessed = {};
+  st.topicScores[topic] = { total: 5, correct: 5 };
+  st.topicGuessed[topic] = 9;
+  const floor = page.readiness();
+  assert.ok(floor && floor.practice >= 0, label + ' readiness never goes negative');
 }
 confidenceChecks(md, 'MD');
 confidenceChecks(va, 'VA');
