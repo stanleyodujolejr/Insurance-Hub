@@ -1292,7 +1292,7 @@ function progDomains(){
   if(typeof OUTLINE_WEIGHTS==='undefined')return out;
   OUTLINE_WEIGHTS.forEach(function(d){
     var t=0,c=0;
-    d.topics.forEach(function(tp){var s=state.topicScores[tp];if(s){t+=s.total;c+=s.correct;}});
+    d.topics.forEach(function(tp){var s=state.topicScores[tp];if(s){t+=s.total;c+=knownCorrect(tp);}});
     out.push({name:d.name,total:t,correct:c,pct:progPct(c,t)});
   });
   return out;

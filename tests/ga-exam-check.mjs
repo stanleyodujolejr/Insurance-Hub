@@ -432,6 +432,14 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   assert.ok(page.getWeak().indexOf(topic) >= 0, 'GA guessed topic counts as weak');
   const rankRow = page.todayRank().filter(function (r) { return r.d.topics.indexOf(topic) >= 0; })[0];
   assert.equal(rankRow && rankRow.pct, 50, 'GA guessed answers lower the today rank');
+  const domRow = page.progDomains().filter(function (d) { return d.total > 0; })[0];
+  assert.equal(domRow && domRow.pct, 50, 'GA domain table uses known answers');
+  assert.equal(domRow && domRow.correct, 10, 'GA domain row counts known answers');
+  const reportText = page.progReportText();
+  const domLine = reportText.split('\n').filter(function (l) { return l.indexOf(domRow.name) >= 0 && l.indexOf('(10/20)') >= 0; })[0];
+  assert.ok(domLine && domLine.indexOf('50%') >= 0, 'GA by-domain line excludes guesses');
+  const focus = reportText.slice(reportText.indexOf('FOCUS NEXT'));
+  assert.ok(focus.indexOf(domRow.name + ' - 50%') >= 0, 'GA FOCUS NEXT uses known answers');
 
   const hist = st.reviewHistory;
   hist.length = 0;
