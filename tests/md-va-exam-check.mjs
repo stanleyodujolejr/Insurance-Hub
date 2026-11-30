@@ -28,6 +28,15 @@ for (const [name, html] of [['MD', mdHtml], ['VA', vaHtml]]) {
   assert.match(html, /Misconceptions/, name + ' review option');
   assert.match(html, /if\(rf==='mis'\)items=items\.filter\(r=>!r\.isCorrect\|\|r\.conf==='guessed'\)/, name + ' review filter');
   assert.match(html, /Guessed right:/, name + ' report line');
+  assert.match(html, /Confidence answered: /, name + ' confidence adoption line');
+  assert.match(html, /Known accuracy: /, name + ' known accuracy line');
+  assert.match(html, /BY OFFICIAL EXAM DOMAIN \(KNOWN ANSWERS\)/, name + ' known domain label');
+  assert.match(html, /prog-note/, name + ' report note');
+  assert.match(html, /viewport-fit=cover/, name + ' viewport-fit cover');
+  assert.match(html, /safe-area-inset-bottom/, name + ' safe-area padding');
+  assert.match(html, /prefers-reduced-motion/, name + ' reduced motion respected');
+  assert.match(html, /role="group" aria-label="Did you know this answer or guess\?" tabindex="-1"/, name + ' prompt group');
+  assert.match(html, /class="conf-done[^"]*" role="status" tabindex="-1"/, name + ' note status');
 }
 
 function boot(html, stateCode) {
@@ -516,14 +525,22 @@ function confidenceChecks(page, label) {
   st.streak = 0;
   st.topicScores = {};
   st.topicGuessed = {};
+  st.confAsked = 0;
+  st.confAnswered = 0;
   hist.length = 0;
   page.srsAll()[id] = { b: 1, seen: 1, missed: 0, due: 0 };
   page.practiceSet = { qs: [q], i: 0, label: '', uid: 'cf', orders: [], picks: [], done: [], confs: [], pend: [] };
   page.paintPractice();
   page.ans(null, q.correct, q.correct, 'cf-0');
+  assert.equal(st.confAsked, 1, label + ' a correct answer asks for confidence');
+  assert.equal(st.confAnswered, 0, label + ' the prompt is not answered yet');
+  assert.match(page.progReportText(), /Confidence answered: 0 of 1 \(0%\)/, label + ' adoption before choosing');
   assert.match(page.document.getElementById('questions-container').innerHTML, /Did you know it, or did you guess\?/, label + ' prompt after a correct answer');
   assert.equal(page.srsGet(q).b, 2, label + ' correct answer advances before the prompt');
   page.setConfidence('guessed');
+  assert.equal(st.confAnswered, 1, label + ' the guess counts as answered confidence');
+  assert.match(page.progReportText(), /Confidence answered: 1 of 1 \(100%\)/, label + ' adoption after choosing');
+  assert.match(page.progReportText(), /Known accuracy: 0% \(excludes guessed answers\)/, label + ' known accuracy excludes the guess');
   assert.equal(page.srsGet(q).b, 1, label + ' guessed undoes the advance');
   assert.equal(hist[0].conf, 'guessed', label + ' review entry marked guessed');
   assert.equal(st.topicGuessed[q.topic], 1, label + ' topic guess counted');

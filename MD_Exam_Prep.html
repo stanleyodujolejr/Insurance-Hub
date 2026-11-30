@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>MD Exam Prep — Maryland Life &amp; Health Licensing</title>
 <style>
 :root{color-scheme:light}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#f2f2f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;padding-bottom:72px}
+body{background:#f2f2f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 .wrap{max-width:680px;margin:0 auto;padding:16px}
 .header h1{font-size:19px;font-weight:700}
 .header p{font-size:13px;color:#666;margin-top:3px}
@@ -17,7 +17,7 @@ body{background:#f2f2f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',
 .stat-lbl{font-size:10px;color:#888;margin-top:2px;text-transform:uppercase;letter-spacing:.05em}
 .progress-bar-wrap{background:#e0e0e0;border-radius:99px;height:5px;margin-bottom:16px}
 .progress-bar{background:#1B6F50;height:5px;border-radius:99px;transition:width .3s}
-.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e0e0e0;display:flex;z-index:100}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e0e0e0;display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
 .nav-tab{flex:1;padding:10px 8px 14px;text-align:center;font-size:12px;font-weight:600;color:#888;border:none;background:none;cursor:pointer;border-top:2px solid transparent}
 .nav-tab.active{color:#1B6F50;border-top-color:#1B6F50}
 .section-label{font-size:10px;font-weight:700;color:#888;margin-bottom:7px;letter-spacing:.08em;text-transform:uppercase}
@@ -142,7 +142,7 @@ body{background:#f2f2f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',
 .theme-btn{border:1.5px solid #ddd;background:#fff;border-radius:9px;width:32px;height:32px;font-size:15px;cursor:pointer;line-height:1;padding:0;flex-shrink:0}
 
 /* ================= Floating Coach widget ================= */
-.c-fab{position:fixed;right:16px;bottom:64px;width:56px;height:56px;border-radius:50%;border:none;
+.c-fab{position:fixed;right:16px;bottom:calc(64px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;border:none;
  background:#1B6F50;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.30);cursor:pointer;z-index:200;
  display:flex;align-items:center;justify-content:center;transition:transform .18s ease}
 .c-fab:hover{transform:scale(1.06)}
@@ -173,7 +173,7 @@ body.coach-open .c-fab-x{opacity:1;transform:rotate(0)}
 .c-widget .c-status{background:rgba(255,255,255,.22);color:#fff}
 .c-widget .c-on{background:rgba(255,255,255,.30);color:#fff}
 @media(max-width:560px){
-  .c-fab{right:12px;bottom:60px;width:52px;height:52px}
+  .c-fab{right:12px;bottom:calc(60px + env(safe-area-inset-bottom));width:52px;height:52px}
   body.coach-open .c-fab{display:none}
   .c-widget{right:8px;left:8px;bottom:8px;width:auto;max-width:none;height:min(88vh,calc(100vh - 16px));border-radius:14px}
   .c-backdrop:not([hidden]){display:block}
@@ -228,6 +228,8 @@ body.coach-open .c-fab-x{opacity:1;transform:rotate(0)}
 .prog-kpi{background:rgba(127,138,153,.10);border-radius:9px;padding:9px 6px;text-align:center}
 .prog-kpi-n{font-size:17px;font-weight:700;line-height:1.1}
 .prog-kpi-l{font-size:9.5px;color:#8d97a8;text-transform:uppercase;letter-spacing:.04em;margin-top:3px}
+.prog-note{font-size:11.5px;color:#6b7688;margin:-2px 0 12px;line-height:1.55}
+[data-theme="dark"] .prog-note{color:#9aa4b5}
 .prog-sec{font-size:10px;font-weight:700;color:#8d97a8;text-transform:uppercase;letter-spacing:.07em;margin:14px 0 7px}
 .prog-row{display:flex;align-items:center;gap:9px;padding:6px 0}
 .prog-bar{flex:1;height:7px;border-radius:99px;background:rgba(127,138,153,.22);overflow:hidden}
@@ -372,6 +374,8 @@ body.coach-open .c-fab-x{opacity:1;transform:rotate(0)}
   .conf-done{margin:10px 0 2px;font-size:0.8rem;font-weight:600;padding:8px 12px;border-radius:8px}
   .conf-guessed{background:#fff4e5;color:#8a4b00;border:1px solid #f3d3a3}
   .conf-knew{background:#eef6f2;color:#155c3f;border:1px solid #cfe6da}
+  .conf:focus{outline:2px solid #2A5FA5;outline-offset:2px}
+  .conf-done:focus{outline:none}
   .rev-guess{background:#fff4e5;color:#8a4b00;padding:1px 6px;border-radius:8px;font-weight:700}
   [data-theme="dark"] .conf{background:#182437;border-color:#2b3b52}
   [data-theme="dark"] .conf-q{color:#e6eefb}
@@ -379,6 +383,7 @@ body.coach-open .c-fab-x{opacity:1;transform:rotate(0)}
   [data-theme="dark"] .conf-btn.ghost{background:#182437;color:#c6dbf7;border-color:#3b5b86}
   [data-theme="dark"] .conf-guessed{background:#3a2a12;color:#f0c48a;border-color:#5c4620}
   [data-theme="dark"] .conf-knew{background:#12281f;color:#9fd8b8;border-color:#1f4633}
+  [data-theme="dark"] .conf:focus{outline-color:#7fb3ff}
   [data-theme="dark"] .rev-guess{background:#3a2a12;color:#f0c48a}
 </style>
 <script>(function(){try{var t=localStorage.getItem("ihub_theme");if(!t)t=(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
@@ -590,10 +595,10 @@ const NEW_BANK=[{"topic":"Federal tax — Life & Annuities","question":"A life i
 NEW_BANK.forEach(q=>BANK.push(q));
 const OUTLINE_WEIGHTS=[{key:'1',name:'Insurance Regulation (incl. MD state law)',weight:0.30,items:39,topics:['Producer licensing & reporting rules','Unfair trade practices & consumer protection','Replacement regulations & Guaranty Association','Maryland Insurance Article & required numbers','Maryland-specific health & Medicare regulations']},{key:'2',name:'General Insurance',weight:0.05,items:7,topics:['Insurance fundamentals, risk & contract law','Legal concepts (subrogation, waiver, estoppel)']},{key:'3',name:'Life Insurance Basics',weight:0.09,items:12,topics:['Uses of life insurance (key person, buy-sell, estate)','Life insurance underwriting & policy issue']},{key:'4',name:'Life Insurance Policies',weight:0.05,items:7,topics:['Types of life insurance policies','Group life insurance']},{key:'5',name:'Life Policy Provisions, Options & Riders',weight:0.08,items:10,topics:['Provisions, riders & nonforfeiture options','Premiums, proceeds & beneficiaries']},{key:'6',name:'Annuities',weight:0.05,items:6,topics:['Annuities']},{key:'7',name:'Federal Tax — Life & Annuities',weight:0.04,items:5,topics:['Federal tax — Life & Annuities']},{key:'8',name:'Qualified Plans',weight:0.02,items:2,topics:['Retirement plans & IRAs','Social Security & disability benefits']},{key:'9',name:'Health Insurance Basics',weight:0.07,items:9,topics:['Health & accident insurance basics','Health insurance underwriting & renewability']},{key:'10',name:'Individual Health Policy Provisions',weight:0.02,items:3,topics:['Health insurance policy provisions']},{key:'11',name:'Disability Income & Related Insurance',weight:0.05,items:6,topics:['Disability income insurance']},{key:'12',name:'Medical Plans',weight:0.08,items:10,topics:['Health plan types (HMO, PPO, EPO, POS, HDHP)','Medical expense & cost-sharing']},{key:'13',name:'Group Health Insurance',weight:0.02,items:3,topics:['Group health insurance']},{key:'14',name:'Dental Insurance',weight:0.01,items:1,topics:['Dental & vision insurance']},{key:'15',name:'Senior Citizens & Special Needs',weight:0.05,items:7,topics:['Medicare, Medigap & senior health plans']},{key:'16',name:'Federal Tax — Health Insurance',weight:0.02,items:3,topics:['Federal tax — Health insurance']}];
 
-let state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},topicGuessed:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{}};
+let state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},topicGuessed:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{},confAsked:0,confAnswered:0};
 
-function save(){try{const d={total:state.total,correct:state.correct,streak:state.streak,topicScores:state.topicScores,topicGuessed:state.topicGuessed||{},reviewHistory:state.reviewHistory.slice(-500),examHistory:(state.examHistory||[]).slice(-20),srs:state.srs||{},cards:state.cards||{},seenIds:{}};ALL_TOPICS.forEach(t=>{if(state.seenIds[t])d.seenIds[t]=[...state.seenIds[t]];});localStorage.setItem(SK,JSON.stringify(d));}catch(e){}try{todayCheck();}catch(e){}try{syncMaybe();}catch(e){}}
-function load(){try{const s=localStorage.getItem(SK);if(!s)return;const p=JSON.parse(s);state.total=p.total||0;state.correct=p.correct||0;state.streak=p.streak||0;state.topicScores=p.topicScores||{};state.topicGuessed=(p.topicGuessed&&typeof p.topicGuessed==='object')?p.topicGuessed:{};state.reviewHistory=Array.isArray(p.reviewHistory)?p.reviewHistory:[];state.examHistory=Array.isArray(p.examHistory)?p.examHistory:[];state.srs=(p.srs&&typeof p.srs==='object')?p.srs:{};state.cards=(p.cards&&typeof p.cards==='object')?p.cards:{};state.seenIds={};if(p.seenIds)Object.keys(p.seenIds).forEach(t=>{state.seenIds[t]=new Set(p.seenIds[t]);});try{qidMigrate();}catch(err){}}catch(e){}}
+function save(){try{const d={total:state.total,correct:state.correct,streak:state.streak,topicScores:state.topicScores,topicGuessed:state.topicGuessed||{},confAsked:state.confAsked||0,confAnswered:state.confAnswered||0,reviewHistory:state.reviewHistory.slice(-500),examHistory:(state.examHistory||[]).slice(-20),srs:state.srs||{},cards:state.cards||{},seenIds:{}};ALL_TOPICS.forEach(t=>{if(state.seenIds[t])d.seenIds[t]=[...state.seenIds[t]];});localStorage.setItem(SK,JSON.stringify(d));}catch(e){}try{todayCheck();}catch(e){}try{syncMaybe();}catch(e){}}
+function load(){try{const s=localStorage.getItem(SK);if(!s)return;const p=JSON.parse(s);state.total=p.total||0;state.correct=p.correct||0;state.streak=p.streak||0;state.topicScores=p.topicScores||{};state.topicGuessed=(p.topicGuessed&&typeof p.topicGuessed==='object')?p.topicGuessed:{};state.confAsked=p.confAsked||0;state.confAnswered=p.confAnswered||0;state.reviewHistory=Array.isArray(p.reviewHistory)?p.reviewHistory:[];state.examHistory=Array.isArray(p.examHistory)?p.examHistory:[];state.srs=(p.srs&&typeof p.srs==='object')?p.srs:{};state.cards=(p.cards&&typeof p.cards==='object')?p.cards:{};state.seenIds={};if(p.seenIds)Object.keys(p.seenIds).forEach(t=>{state.seenIds[t]=new Set(p.seenIds[t]);});try{qidMigrate();}catch(err){}}catch(e){}}
 
 const POOLS={},PIDX={},QDB={};
 function initPools(){ALL_TOPICS.forEach(t=>{POOLS[t]=shuffle(BANK.filter(q=>q.topic===t));PIDX[t]=0;});}
@@ -1184,8 +1189,8 @@ function paintPractice(){
   var confHtml='';
   if(done&&picked===q.correct){
     confHtml=confChoice
-      ? '<div class="conf-done '+(confChoice==='guessed'?'conf-guessed':'conf-knew')+'">'+(confChoice==='guessed'?'Marked guessed. It comes back on its current step, not one higher.':'Marked as known.')+'</div>'
-      : '<div class="conf" id="conf-'+k+'"><div class="conf-q">Did you know it, or did you guess?</div><div class="conf-btns"><button type="button" class="conf-btn" data-conf="knew">I knew it</button><button type="button" class="conf-btn ghost" data-conf="guessed">I guessed</button></div><div class="conf-hint">A guess does not move this question up the review schedule.</div></div>';
+      ? '<div class="conf-done '+(confChoice==='guessed'?'conf-guessed':'conf-knew')+'" role="status" tabindex="-1">'+(confChoice==='guessed'?'Marked guessed. It comes back on its current step, not one higher.':'Marked as known.')+'</div>'
+      : '<div class="conf" id="conf-'+k+'" role="group" aria-label="Did you know this answer or guess?" tabindex="-1"><div class="conf-q">Did you know it, or did you guess?</div><div class="conf-btns"><button type="button" class="conf-btn" data-conf="knew">I knew it</button><button type="button" class="conf-btn ghost" data-conf="guessed">I guessed</button></div><div class="conf-hint">A guess does not move this question up the review schedule.</div></div>';
   }
   html+='<div class="explanation" id="ex-'+k+'" style="display:'+(done?'block':'none')+'"><div class="expl-label">Why this is the answer</div>'+confHtml+'<div id="ext-'+k+'">'+(done?fEscape(q.explanation):'')+'</div></div>';
   html+='<div class="q-nav">';
@@ -1212,13 +1217,15 @@ function scrollPracticeCard(){
   var ps=practiceSet;
   if(ps){
     var c=document.getElementById('conf-'+ps.uid+'-'+ps.i);
-    if(c&&typeof c.scrollIntoView==='function'){try{c.scrollIntoView({block:'center',behavior:'smooth'});return;}catch(e){}}
+    if(c&&typeof c.scrollIntoView==='function'){try{c.scrollIntoView({block:'center',behavior:motionPref()});return;}catch(e){}}
   }
-  window.scrollTo({top:0,behavior:'smooth'});
+  window.scrollTo({top:0,behavior:motionPref()});
 }
+function motionPref(){try{return (window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)?'auto':'smooth';}catch(e){return 'smooth';}}
 function revealConf(k){
   var c=document.getElementById('conf-'+k);
-  if(c&&typeof c.scrollIntoView==='function'){try{c.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}}
+  if(c&&typeof c.scrollIntoView==='function'){try{c.scrollIntoView({block:'center',behavior:motionPref()});}catch(e){}}
+  if(c&&c.focus)try{c.focus({preventScroll:true});}catch(e){}
 }
 function renderQs(qs,label){
   practiceSet={qs:qs,i:0,label:label||'',uid:Date.now(),orders:[],picks:[],done:[],confs:[],pend:[]};
@@ -1229,7 +1236,7 @@ function ans(btn,chosen,correct,k){const q=QDB[k];if(!q)return;
   const opts=document.getElementById('o-'+k);if(!opts||opts.dataset.done)return;opts.dataset.done='1';
   const ok=chosen===correct;
   var prevB=null;try{var _r0=srsGet(q);prevB=_r0?(_r0.b||0):null;}catch(e){}
-  try{srsRecord(q,ok);}catch(e){}state.total++;if(ok){state.correct++;state.streak++;}else{state.streak=0;}
+  try{srsRecord(q,ok);}catch(e){}state.total++;if(ok){state.correct++;state.streak++;state.confAsked=(state.confAsked||0)+1;}else{state.streak=0;}
   if(!state.topicScores[q.topic])state.topicScores[q.topic]={total:0,correct:0};
   state.topicScores[q.topic].total++;if(ok)state.topicScores[q.topic].correct++;
   var entry={id:Date.now()+Math.random(),topic:q.topic,question:q.question,options:q.options,correct:q.correct,explanation:q.explanation,userAnswer:chosen,isCorrect:ok,conf:null,ts:Date.now()};
@@ -1258,6 +1265,7 @@ function setConfidence(choiceRaw,idx){
   var p=(ps.pend||[])[i]; if(!p)return;
   var choice=(choiceRaw==='guessed')?'guessed':'knew';
   if(!ps.confs)ps.confs=[];
+  if(!ps.confs[i])state.confAnswered=(state.confAnswered||0)+1;
   ps.confs[i]=choice;
   try{state.reviewHistory.forEach(function(r){if(r.id===p.id)r.conf=choice;});}catch(e){}
   if(choice==='guessed'){
@@ -1278,6 +1286,7 @@ function setConfidence(choiceRaw,idx){
   /* A guess changes the report without changing total, so the save above skips it. */
   if(choice==='guessed')try{syncSend(true);}catch(e){}
   try{paintPractice();}catch(e){}
+  try{var _n=document.querySelector('.conf-done');if(_n&&_n.focus)_n.focus({preventScroll:true});}catch(e){}
   var ex=document.getElementById('ex-'+ps.uid+'-'+i);
   if(ex&&ps.qs[i]&&typeof coachAddAskButton==='function')try{coachAddAskButton(ex,ps.qs[i]);}catch(e){}
 }
@@ -1757,9 +1766,12 @@ function progReportText(){
   L.push('Generated '+new Date().toLocaleDateString());
   L.push('');
   L.push('OVERALL');
+  var known=Math.max(0,state.correct-totalGuessed());
   L.push('  Questions answered: '+state.total);
-  L.push('  Accuracy: '+(acc===null?'--':acc+'%'));
+  L.push('  Accuracy: '+(acc===null?'--':acc+'%')+' (all answers)');
+  L.push('  Known accuracy: '+(state.total?Math.round(known/state.total*100)+'%':'--')+' (excludes guessed answers)');
   L.push('  Guessed right: '+totalGuessed()+' (right without knowing, not counted toward readiness)');
+  if(state.confAsked)L.push('  Confidence answered: '+(state.confAnswered||0)+' of '+state.confAsked+' ('+Math.round((state.confAnswered||0)/state.confAsked*100)+'%)');
   L.push('  Answered in last 7 days: '+progSince(7));
   L.push('  Days studied: '+progDaysStudied());
   L.push('  Last studied: '+progAgo(progLastStudied()));
@@ -1787,7 +1799,7 @@ function progReportText(){
   var ds=progDomains(), practiced=ds.filter(function(d){return d.total>0;});
   practiced.sort(function(a,b){return a.pct-b.pct;});
   L.push('');
-  L.push('BY OFFICIAL EXAM DOMAIN');
+  L.push('BY OFFICIAL EXAM DOMAIN (KNOWN ANSWERS)');
   if(!practiced.length){L.push('  Nothing practiced yet');}
   practiced.slice().reverse().forEach(function(d){
     var mark=d.pct>=70?'[OK]':d.pct>=50?'[!!]':'[XX]';
@@ -1821,6 +1833,10 @@ function progRender(){
     +'<div class="prog-kpi"><div class="prog-kpi-n">'+progDaysStudied()+'</div><div class="prog-kpi-l">Days</div></div>'
     +'<div class="prog-kpi"><div class="prog-kpi-n">'+progSince(7)+'</div><div class="prog-kpi-l">This week</div></div>'
     +'</div>';
+  if(state.total){
+    var knownUI=Math.max(0,state.correct-totalGuessed());
+    h+='<div class="prog-note">Known accuracy '+Math.round(knownUI/state.total*100)+'% (excludes guesses) &middot; Guessed right '+totalGuessed()+(state.confAsked?' &middot; Confidence answered '+(state.confAnswered||0)+' of '+state.confAsked:'')+'</div>';
+  }
   try{var sc=srsCounts();if(sc.tracked){
     h+='<div class="prog-sec">Retention &middot; spaced repetition</div>'
      +'<div class="prog-kpis">'
@@ -1850,7 +1866,7 @@ function progRender(){
   }
   var ds=progDomains(), practiced=ds.filter(function(d){return d.total>0;});
   practiced.sort(function(a,b){return b.pct-a.pct;});
-  h+='<div class="prog-sec">By official exam domain</div>';
+  h+='<div class="prog-sec">By official exam domain (known answers)</div>';
   if(!practiced.length){
     h+='<div class="prog-none">Answer some practice questions and your strongest and weakest domains will show up here.</div>';
   }else{
@@ -1916,7 +1932,7 @@ function renderReview(){
     return '<div class="review-card '+(r.isCorrect?'rc-c':'rc-w')+'"><div class="review-topic">'+fEscape(r.topic)+' &middot; '+(r.isCorrect?'&#10003; Correct':'&#10007; Incorrect')+(r.isCorrect&&r.conf==='guessed'?' &middot; <span class="rev-guess">guessed</span>':'')+'</div><div class="review-qtext">'+fEscape(r.question)+'</div><div class="review-opts">'+opts+'</div><div class="review-expl"><strong>Explanation:</strong> '+fEscape(r.explanation)+'</div></div>';
   }).join('');
 }
-function clearAll(){if(!confirm('Clear all progress and review history? This cannot be undone.'))return;state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},topicGuessed:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{}};initPools();save();updateStats();document.getElementById('questions-container').innerHTML='';renderReview();}
+function clearAll(){if(!confirm('Clear all progress and review history? This cannot be undone.'))return;state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},topicGuessed:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{},confAsked:0,confAnswered:0};initPools();save();updateStats();document.getElementById('questions-container').innerHTML='';renderReview();}
 
 function exportPDF(){
   const tf=document.getElementById('rev-topic').value,rf=document.getElementById('rev-result').value;
@@ -1963,7 +1979,7 @@ function exportPDF(){
   doc.save('MD_Exam_Prep_Review.pdf');
 }
 
-function boot(){try{initPools();load();buildTopics();updateStats();setMode('random');}catch(e){console.error('Bootstrap error:',e);try{localStorage.removeItem(SK);}catch(_){}initPools();state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},topicGuessed:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{}};buildTopics();updateStats();setMode('random');}}
+function boot(){try{initPools();load();buildTopics();updateStats();setMode('random');}catch(e){console.error('Bootstrap error:',e);try{localStorage.removeItem(SK);}catch(_){}initPools();state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},topicGuessed:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{},confAsked:0,confAnswered:0};buildTopics();updateStats();setMode('random');}}
 
 /* ===== Study Coach (offline retrieval + optional Claude) ===== */
 /* Study Coach glossary: [term, "alias|alias", definition] */
