@@ -576,8 +576,13 @@ function confidenceChecks(page, label) {
   assert.match(navHtml, /class="conf"/, label + ' pending prompt survives navigation');
   assert.equal(/Marked guessed/.test(navHtml), false, label + ' note stays on its own card');
   assert.equal(page.srsGet(q2).b, 0, label + ' second card guess was undone');
+  const syncBodies = [];
+  page.fetch = function (url, opts) { syncBodies.push(opts && opts.body); return { then: function () { return this; }, catch: function () { return this; } }; };
+  page.syncPut({ on: true, name: 'Ada', sentTotal: st.total, sentExams: 0, tried: Date.now() });
   page.setConfidence('guessed', 0);
   assert.match(page.document.getElementById('questions-container').innerHTML, /Marked guessed/, label + ' first card resolves on its own');
+  assert.equal(syncBodies.length, 1, label + ' a guess sends its own sync');
+  assert.equal(JSON.parse(syncBodies[0]).summary.guessed, 2, label + ' the forced sync carries the guess');
 
   const persisted = Object.keys(page.__store).map(function (k) {
     try { return JSON.parse(page.__store[k]); } catch (e) { return null; }

@@ -475,7 +475,13 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   delete page.srsAll()[page.qid(fresh)];
   page.srsRecord(fresh, true);
   const fctx = { q: fresh, prevB: null, id: 'f1', k: 'fz', done: false };
+  page.GA_SYNC_LIVE = true;
+  const syncBodies = [];
+  page.fetch = function (url, opts) { syncBodies.push(opts && opts.body); return { then: function () { return this; }, catch: function () { return this; } }; };
+  page.syncPut({ on: true, name: 'Ada', sentTotal: st.total, sentExams: 0, tried: Date.now() });
   page.setConfidence('guessed', fctx);
+  assert.equal(syncBodies.length, 1, 'GA a guess sends its own sync');
+  assert.equal(JSON.parse(syncBodies[0]).summary.guessed, 1, 'GA forced sync carries the guess');
   assert.equal(page.srsGet(fresh).b, 0, 'GA guessed first answer returns to box 0');
   assert.equal(page.srsGet(fresh).guessed, 1, 'GA guessed first answer counted');
 

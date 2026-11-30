@@ -1276,6 +1276,8 @@ function setConfidence(choiceRaw,idx){
   }
   ps.pend[i]=null;
   updateStats();save();
+  /* A guess changes the report without changing total, so the save above skips it. */
+  if(choice==='guessed')try{syncSend(true);}catch(e){}
   try{paintPractice();}catch(e){}
   var ex=document.getElementById('ex-'+ps.uid+'-'+i);
   if(ex&&ps.qs[i]&&typeof coachAddAskButton==='function')try{coachAddAskButton(ex,ps.qs[i]);}catch(e){}

@@ -1032,6 +1032,8 @@ function setConfidence(choice,ctx){
     node.parentNode.replaceChild(note,node);
   }
   updateStats();save();
+  /* A guess changes the report without changing total, so the save above skips it. */
+  if(conf==='guessed')try{syncSend(true);}catch(e){}
 }
 
 function buildRevFilters(){const sel=document.getElementById('rev-topic'),cur=sel.value;sel.innerHTML='<option value="">All topics</option>';[...new Set(state.reviewHistory.map(r=>r.topic))].forEach(t=>{const o=document.createElement('option');o.value=t;o.textContent=t;if(t===cur)o.selected=true;sel.appendChild(o);});}
