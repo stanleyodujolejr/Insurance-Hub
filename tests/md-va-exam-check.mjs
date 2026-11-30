@@ -21,12 +21,19 @@ for (const [name, html] of [['MD', mdHtml], ['VA', vaHtml]]) {
   });
   assert.equal(html.includes('maximum-scale'), false, name + ' viewport');
   assert.equal(html.includes('apps-script/live'), false);
+  assert.match(html, /Did you know it, or did you guess\?/, name + ' confidence prompt');
+  assert.match(html, /function setConfidence\(/, name + ' confidence handler');
+  assert.match(html, /if\(guessed\)\{ r\.guessed/, name + ' guessed branch');
+  assert.match(html, /topicGuessed/, name + ' guessed counter');
+  assert.match(html, /Misconceptions/, name + ' review option');
+  assert.match(html, /if\(rf==='mis'\)items=items\.filter\(r=>!r\.isCorrect\|\|r\.conf==='guessed'\)/, name + ' review filter');
+  assert.match(html, /Guessed right:/, name + ' report line');
 }
 
 function boot(html, stateCode) {
   const hooked = html.replace(
     'boot();',
-    'globalThis.__bank=BANK; globalThis.__outline=function(){return OUTLINE_WEIGHTS.map(function(d){return Object.assign({},d,{topics:d.topics.slice()});});}; globalThis.__tracks=TRACK_DEFS; globalThis.__lh=TRACK_LH; globalThis.__final=function(){return finalState;}; globalThis.__seen=function(){return state.seenIds;}; globalThis.__hist=function(){return state.reviewHistory;}; boot();'
+    'globalThis.__bank=BANK; globalThis.__outline=function(){return OUTLINE_WEIGHTS.map(function(d){return Object.assign({},d,{topics:d.topics.slice()});});}; globalThis.__tracks=TRACK_DEFS; globalThis.__lh=TRACK_LH; globalThis.__final=function(){return finalState;}; globalThis.__seen=function(){return state.seenIds;}; globalThis.__hist=function(){return state.reviewHistory;}; globalThis.__state=function(){return state;}; boot();'
   );
   const scripts = scriptsOf(hooked);
   function el(id) {
@@ -445,6 +452,77 @@ function assertReviewEscapes(page) {
 }
 assertReviewEscapes(md);
 assertReviewEscapes(va);
+
+function confidenceChecks(page, label) {
+  const st = page.__state();
+  const q = page.__bank[0];
+  const id = page.qid(q);
+
+  page.srsAll()[id] = { b: 2, seen: 2, missed: 0, due: 0 };
+  page.srsRecord(q, true, false);
+  assert.equal(page.srsGet(q).b, 3, label + ' known correct advances');
+  page.srsAll()[id] = { b: 2, seen: 2, missed: 0, due: 0 };
+  page.srsRecord(q, true, true);
+  assert.equal(page.srsGet(q).b, 2, label + ' guessed correct does not advance');
+  assert.equal(page.srsGet(q).guessed, 1, label + ' guess counted on the record');
+  page.srsAll()[id] = { b: 4, seen: 4, missed: 0, due: 0 };
+  page.srsRecord(q, true, true);
+  assert.equal(page.srsGet(q).b, 4, label + ' guessed correct keeps a high box');
+  page.srsRecord(q, false);
+  assert.equal(page.srsGet(q).b, 0, label + ' a miss still resets');
+
+  st.total = 40;
+  st.topicScores = {};
+  st.topicGuessed = {};
+  const topic = page.__outline()[0].topics[0];
+  st.topicScores[topic] = { total: 20, correct: 20 };
+  const before = page.readiness();
+  assert.ok(before && before.practice > 0, label + ' readiness available');
+  st.topicGuessed[topic] = 10;
+  const after = page.readiness();
+  assert.ok(after.practice < before.practice, label + ' guessed answers lower readiness');
+  assert.equal(page.totalGuessed(), 10, label + ' totalGuessed');
+  assert.match(page.progReportText(), /Guessed right: 10 /, label + ' report line');
+
+  const hist = page.__hist();
+  hist.length = 0;
+  const base = { topic: 'T', options: { A: 'a', B: 'b', C: 'c', D: 'd' }, correct: 'A', explanation: 'e', ts: 1 };
+  hist.push(Object.assign({}, base, { id: 1, question: 'solid one', userAnswer: 'A', isCorrect: true, conf: 'knew' }));
+  hist.push(Object.assign({}, base, { id: 2, question: 'guessed one', userAnswer: 'A', isCorrect: true, conf: 'guessed' }));
+  hist.push(Object.assign({}, base, { id: 3, question: 'missed one', userAnswer: 'B', isCorrect: false, conf: null }));
+  page.document.getElementById('rev-result').value = 'mis';
+  page.renderReview();
+  let review = page.document.getElementById('review-container').innerHTML;
+  assert.match(review, /guessed one/, label + ' misconceptions includes guesses');
+  assert.match(review, /missed one/, label + ' misconceptions includes misses');
+  assert.equal(/solid one/.test(review), false, label + ' misconceptions excludes solid answers');
+  assert.match(review, /rev-guess/, label + ' guessed tag');
+  page.document.getElementById('rev-result').value = '';
+  page.renderReview();
+
+  st.total = 0;
+  st.correct = 0;
+  st.streak = 0;
+  st.topicScores = {};
+  st.topicGuessed = {};
+  hist.length = 0;
+  page.srsAll()[id] = { b: 1, seen: 1, missed: 0, due: 0 };
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'cf', orders: [], picks: [], done: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'cf-0');
+  assert.match(page.document.getElementById('questions-container').innerHTML, /Did you know it, or did you guess\?/, label + ' prompt after a correct answer');
+  assert.equal(page.srsGet(q).b, 2, label + ' correct answer advances before the prompt');
+  page.setConfidence('guessed');
+  assert.equal(page.srsGet(q).b, 1, label + ' guessed undoes the advance');
+  assert.equal(hist[0].conf, 'guessed', label + ' review entry marked guessed');
+  assert.equal(st.topicGuessed[q.topic], 1, label + ' topic guess counted');
+  assert.match(page.document.getElementById('questions-container').innerHTML, /Marked guessed/, label + ' prompt replaced by the note');
+  page.setConfidence('guessed');
+  assert.equal(st.topicGuessed[q.topic], 1, label + ' confidence applies once');
+}
+confidenceChecks(md, 'MD');
+confidenceChecks(va, 'VA');
+
 assert.equal(md.FINAL_FULL_SIGNAL, 140);
 assert.equal(md.__finalLen, 140);
 

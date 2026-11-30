@@ -43,6 +43,14 @@ assert.match(gaHtml, /var GA_SYNC_LIVE=true;/);
 assert.equal(gaHtml.includes('Only the numbers in this report are sent'), false);
 assert.match(gaHtml, /Your name and your progress report are sent/);
 assert.match(gaHtml, /Team sending isn\\'t switched on yet/);
+assert.match(gaHtml, /Did you know it, or did you guess\?/);
+assert.match(gaHtml, /function askConfidence\(/);
+assert.match(gaHtml, /if\(ok&&typeof askConfidence==='function'\)/);
+assert.match(gaHtml, /function setConfidence\(/);
+assert.match(gaHtml, /if\(guessed\)\{ r\.guessed/);
+assert.match(gaHtml, /topicGuessed/);
+assert.match(gaHtml, /Misconceptions/);
+assert.match(gaHtml, /Guessed right:/);
 const mdSyncUrl = mdHtml.match(/var IHUB_SYNC_URL='([^']+)'/)[1];
 assert.equal(gaHtml.includes(mdSyncUrl), true);
 assert.match(indexHtml, /href="GA_Exam_Prep\.html"/);
@@ -393,6 +401,63 @@ assert.equal(cellBox.gaWrite('=X\nY'), "'=X | Y");
 assert.equal(cellBox.gaWrite('Ada\nBee'), 'Ada | Bee');
 assert.equal(cellBox.gaWrite(3), 3);
 assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
+
+(function confidenceChecks() {
+  const q = page.__bank[0];
+  const id = page.qid(q);
+  const st = page.__state();
+
+  page.srsAll()[id] = { b: 2, seen: 2, missed: 0, due: 0 };
+  page.srsRecord(q, true, false);
+  assert.equal(page.srsGet(q).b, 3, 'GA known correct advances');
+  page.srsAll()[id] = { b: 2, seen: 2, missed: 0, due: 0 };
+  page.srsRecord(q, true, true);
+  assert.equal(page.srsGet(q).b, 2, 'GA guessed correct does not advance');
+  assert.equal(page.srsGet(q).guessed, 1, 'GA guess counted on the record');
+  page.srsRecord(q, false);
+  assert.equal(page.srsGet(q).b, 0, 'GA a miss still resets');
+
+  st.total = 40;
+  st.topicScores = {};
+  st.topicGuessed = {};
+  const topic = page.__outline[0].topics[0];
+  st.topicScores[topic] = { total: 20, correct: 20 };
+  const before = page.readiness();
+  assert.ok(before && before.practice > 0, 'GA readiness available');
+  st.topicGuessed[topic] = 10;
+  const after = page.readiness();
+  assert.ok(after.practice < before.practice, 'GA guessed answers lower readiness');
+  assert.equal(page.totalGuessed(), 10, 'GA totalGuessed');
+  assert.match(page.progReportText(), /Guessed right: 10 /, 'GA report line');
+
+  const hist = st.reviewHistory;
+  hist.length = 0;
+  const base = { topic: 'T', options: { A: 'a', B: 'b', C: 'c', D: 'd' }, correct: 'A', explanation: 'e', ts: 1 };
+  hist.push({ ...base, id: 1, question: 'solid one', userAnswer: 'A', isCorrect: true, conf: 'knew' });
+  hist.push({ ...base, id: 2, question: 'guessed one', userAnswer: 'A', isCorrect: true, conf: 'guessed' });
+  hist.push({ ...base, id: 3, question: 'missed one', userAnswer: 'B', isCorrect: false, conf: null });
+  page.document.getElementById('rev-result').value = 'mis';
+  page.renderReview();
+  const review = page.document.getElementById('review-container').innerHTML;
+  assert.match(review, /guessed one/, 'GA misconceptions includes guesses');
+  assert.match(review, /missed one/, 'GA misconceptions includes misses');
+  assert.equal(/solid one/.test(review), false, 'GA misconceptions excludes solid answers');
+  assert.match(review, /rev-guess/, 'GA guessed tag');
+  page.document.getElementById('rev-result').value = '';
+  page.renderReview();
+
+  hist.length = 0;
+  hist.push({ ...base, id: 'g1', question: 'guess undo', userAnswer: 'A', isCorrect: true, conf: null });
+  st.topicGuessed = {};
+  page.srsAll()[id] = { b: 2, seen: 2, missed: 0, due: 0 };
+  const ctx = { q: q, prevB: 1, id: 'g1', k: 'zz', done: false };
+  page.setConfidence('guessed', ctx);
+  assert.equal(page.srsGet(q).b, 1, 'GA guessed undoes the advance');
+  assert.equal(hist[0].conf, 'guessed', 'GA review entry marked guessed');
+  assert.equal(st.topicGuessed[q.topic], 1, 'GA topic guess counted');
+  page.setConfidence('guessed', ctx);
+  assert.equal(st.topicGuessed[q.topic], 1, 'GA confidence applies once');
+})();
 
 console.log('ga-exam-check: ok', page.__bank.length, 'questions');
 

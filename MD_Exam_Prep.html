@@ -362,6 +362,24 @@ body.coach-open .c-fab-x{opacity:1;transform:rotate(0)}
 [data-theme="dark"] .res-btn.ghost{color:#dfe4ec;border-color:#39414f}
 .res-link{background:none;border:none;padding:0;font-size:11.5px;color:#8d97a8;text-decoration:underline;cursor:pointer;font-family:inherit;margin-top:8px}
 .res-err{font-size:12px;color:var(--sc-bad);margin-top:6px}
+  .conf{margin:12px 0 4px;padding:12px 14px;border:1px solid #dbe3ef;border-radius:10px;background:#f7fafd}
+  .conf-q{font-weight:700;font-size:0.9rem;margin-bottom:8px;color:#1a1a2e}
+  .conf-btns{display:flex;gap:8px;flex-wrap:wrap}
+  .conf-btn{border:1px solid #3b4a5f;background:#3b4a5f;color:#fff;border-radius:8px;padding:8px 14px;font-size:0.85rem;font-weight:600;cursor:pointer}
+  .conf-btn.ghost{background:#fff;color:#3b4a5f}
+  .conf-btn:hover{opacity:.88}
+  .conf-hint{font-size:0.75rem;color:#718096;margin-top:8px}
+  .conf-done{margin:10px 0 2px;font-size:0.8rem;font-weight:600;padding:8px 12px;border-radius:8px}
+  .conf-guessed{background:#fff4e5;color:#8a4b00;border:1px solid #f3d3a3}
+  .conf-knew{background:#eef6f2;color:#155c3f;border:1px solid #cfe6da}
+  .rev-guess{background:#fff4e5;color:#8a4b00;padding:1px 6px;border-radius:8px;font-weight:700}
+  [data-theme="dark"] .conf{background:#182437;border-color:#2b3b52}
+  [data-theme="dark"] .conf-q{color:#e6eefb}
+  [data-theme="dark"] .conf-hint{color:#9fb3cc}
+  [data-theme="dark"] .conf-btn.ghost{background:#182437;color:#c6dbf7;border-color:#3b5b86}
+  [data-theme="dark"] .conf-guessed{background:#3a2a12;color:#f0c48a;border-color:#5c4620}
+  [data-theme="dark"] .conf-knew{background:#12281f;color:#9fd8b8;border-color:#1f4633}
+  [data-theme="dark"] .rev-guess{background:#3a2a12;color:#f0c48a}
 </style>
 <script>(function(){try{var t=localStorage.getItem("ihub_theme");if(!t)t=(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
 </head>
@@ -435,6 +453,7 @@ body.coach-open .c-fab-x{opacity:1;transform:rotate(0)}
         <option value="">All results</option>
         <option value="correct">&#10003; Correct only</option>
         <option value="wrong">&#10007; Incorrect only</option>
+        <option value="mis">Misconceptions</option>
       </select>
     </div>
     <div class="review-actions">
@@ -571,10 +590,10 @@ const NEW_BANK=[{"topic":"Federal tax — Life & Annuities","question":"A life i
 NEW_BANK.forEach(q=>BANK.push(q));
 const OUTLINE_WEIGHTS=[{key:'1',name:'Insurance Regulation (incl. MD state law)',weight:0.30,items:39,topics:['Producer licensing & reporting rules','Unfair trade practices & consumer protection','Replacement regulations & Guaranty Association','Maryland Insurance Article & required numbers','Maryland-specific health & Medicare regulations']},{key:'2',name:'General Insurance',weight:0.05,items:7,topics:['Insurance fundamentals, risk & contract law','Legal concepts (subrogation, waiver, estoppel)']},{key:'3',name:'Life Insurance Basics',weight:0.09,items:12,topics:['Uses of life insurance (key person, buy-sell, estate)','Life insurance underwriting & policy issue']},{key:'4',name:'Life Insurance Policies',weight:0.05,items:7,topics:['Types of life insurance policies','Group life insurance']},{key:'5',name:'Life Policy Provisions, Options & Riders',weight:0.08,items:10,topics:['Provisions, riders & nonforfeiture options','Premiums, proceeds & beneficiaries']},{key:'6',name:'Annuities',weight:0.05,items:6,topics:['Annuities']},{key:'7',name:'Federal Tax — Life & Annuities',weight:0.04,items:5,topics:['Federal tax — Life & Annuities']},{key:'8',name:'Qualified Plans',weight:0.02,items:2,topics:['Retirement plans & IRAs','Social Security & disability benefits']},{key:'9',name:'Health Insurance Basics',weight:0.07,items:9,topics:['Health & accident insurance basics','Health insurance underwriting & renewability']},{key:'10',name:'Individual Health Policy Provisions',weight:0.02,items:3,topics:['Health insurance policy provisions']},{key:'11',name:'Disability Income & Related Insurance',weight:0.05,items:6,topics:['Disability income insurance']},{key:'12',name:'Medical Plans',weight:0.08,items:10,topics:['Health plan types (HMO, PPO, EPO, POS, HDHP)','Medical expense & cost-sharing']},{key:'13',name:'Group Health Insurance',weight:0.02,items:3,topics:['Group health insurance']},{key:'14',name:'Dental Insurance',weight:0.01,items:1,topics:['Dental & vision insurance']},{key:'15',name:'Senior Citizens & Special Needs',weight:0.05,items:7,topics:['Medicare, Medigap & senior health plans']},{key:'16',name:'Federal Tax — Health Insurance',weight:0.02,items:3,topics:['Federal tax — Health insurance']}];
 
-let state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{}};
+let state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},topicGuessed:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{}};
 
-function save(){try{const d={total:state.total,correct:state.correct,streak:state.streak,topicScores:state.topicScores,reviewHistory:state.reviewHistory.slice(-500),examHistory:(state.examHistory||[]).slice(-20),srs:state.srs||{},cards:state.cards||{},seenIds:{}};ALL_TOPICS.forEach(t=>{if(state.seenIds[t])d.seenIds[t]=[...state.seenIds[t]];});localStorage.setItem(SK,JSON.stringify(d));}catch(e){}try{todayCheck();}catch(e){}try{syncMaybe();}catch(e){}}
-function load(){try{const s=localStorage.getItem(SK);if(!s)return;const p=JSON.parse(s);state.total=p.total||0;state.correct=p.correct||0;state.streak=p.streak||0;state.topicScores=p.topicScores||{};state.reviewHistory=Array.isArray(p.reviewHistory)?p.reviewHistory:[];state.examHistory=Array.isArray(p.examHistory)?p.examHistory:[];state.srs=(p.srs&&typeof p.srs==='object')?p.srs:{};state.cards=(p.cards&&typeof p.cards==='object')?p.cards:{};state.seenIds={};if(p.seenIds)Object.keys(p.seenIds).forEach(t=>{state.seenIds[t]=new Set(p.seenIds[t]);});try{qidMigrate();}catch(err){}}catch(e){}}
+function save(){try{const d={total:state.total,correct:state.correct,streak:state.streak,topicScores:state.topicScores,topicGuessed:state.topicGuessed||{},reviewHistory:state.reviewHistory.slice(-500),examHistory:(state.examHistory||[]).slice(-20),srs:state.srs||{},cards:state.cards||{},seenIds:{}};ALL_TOPICS.forEach(t=>{if(state.seenIds[t])d.seenIds[t]=[...state.seenIds[t]];});localStorage.setItem(SK,JSON.stringify(d));}catch(e){}try{todayCheck();}catch(e){}try{syncMaybe();}catch(e){}}
+function load(){try{const s=localStorage.getItem(SK);if(!s)return;const p=JSON.parse(s);state.total=p.total||0;state.correct=p.correct||0;state.streak=p.streak||0;state.topicScores=p.topicScores||{};state.topicGuessed=(p.topicGuessed&&typeof p.topicGuessed==='object')?p.topicGuessed:{};state.reviewHistory=Array.isArray(p.reviewHistory)?p.reviewHistory:[];state.examHistory=Array.isArray(p.examHistory)?p.examHistory:[];state.srs=(p.srs&&typeof p.srs==='object')?p.srs:{};state.cards=(p.cards&&typeof p.cards==='object')?p.cards:{};state.seenIds={};if(p.seenIds)Object.keys(p.seenIds).forEach(t=>{state.seenIds[t]=new Set(p.seenIds[t]);});try{qidMigrate();}catch(err){}}catch(e){}}
 
 const POOLS={},PIDX={},QDB={};
 function initPools(){ALL_TOPICS.forEach(t=>{POOLS[t]=shuffle(BANK.filter(q=>q.topic===t));PIDX[t]=0;});}
@@ -639,16 +658,22 @@ var SRS_DAYS=[0,1,3,7,14,30];
 var SRS_MAX=5;
 function srsAll(){ if(!state.srs)state.srs={}; return state.srs; }
 function srsGet(q){ return srsAll()[qid(q)]||null; }
-function srsRecord(q,ok){
+function srsRecord(q,ok,guessed){
   var m=srsAll(), id=qid(q), r=m[id];
   if(!r)r={b:0,seen:0,missed:0,due:0};
   r.seen=(r.seen||0)+1;
-  if(ok){ r.b=Math.min(SRS_MAX,(r.b||0)+1); }
+  if(ok){
+    /* A correct answer the student says was a guess keeps the box where it was.
+       It still schedules from now, so it comes back on that box's interval. */
+    if(guessed){ r.guessed=(r.guessed||0)+1; }
+    else { r.b=Math.min(SRS_MAX,(r.b||0)+1); }
+  }
   else  { r.b=0; r.missed=(r.missed||0)+1; }
   r.last=Date.now();
   r.due=Date.now()+SRS_DAYS[r.b]*86400000;
   m[id]=r;
 }
+
 function srsDueList(){
   var now=Date.now(), m=srsAll(), out=[];
   BANK.forEach(function(q){
@@ -1154,7 +1179,14 @@ function paintPractice(){
     html+='<button type="button" class="'+cls+'" data-l="'+pair[0]+'"'+(done?' disabled':'')+'><span class="opt-letter">'+'ABCD'.charAt(slot)+'</span><span>'+fEscape(pair[1]||'')+'</span></button>';
   });
   html+='</div>';
-  html+='<div class="explanation" id="ex-'+k+'" style="display:'+(done?'block':'none')+'"><div class="expl-label">Why this is the answer</div><div id="ext-'+k+'">'+(done?fEscape(q.explanation):'')+'</div></div>';
+  var confChoice=(ps.confs&&ps.confs[ps.i])||null;
+  var confHtml='';
+  if(done&&picked===q.correct){
+    confHtml=confChoice
+      ? '<div class="conf-done '+(confChoice==='guessed'?'conf-guessed':'conf-knew')+'">'+(confChoice==='guessed'?'Marked guessed. It comes back on its current step, not one higher.':'Marked as known.')+'</div>'
+      : '<div class="conf" id="conf-'+k+'"><div class="conf-q">Did you know it, or did you guess?</div><div class="conf-btns"><button type="button" class="conf-btn" data-conf="knew">I knew it</button><button type="button" class="conf-btn ghost" data-conf="guessed">I guessed</button></div><div class="conf-hint">A guess does not move this question up the review schedule.</div></div>';
+  }
+  html+='<div class="explanation" id="ex-'+k+'" style="display:'+(done?'block':'none')+'"><div class="expl-label">Why this is the answer</div>'+confHtml+'<div id="ext-'+k+'">'+(done?fEscape(q.explanation):'')+'</div></div>';
   html+='<div class="q-nav">';
   html+='<button type="button" id="prac-prev"'+(ps.i<=0?' disabled':'')+'>Previous</button>';
   html+='<div class="q-pos">'+(ps.i+1)+' / '+ps.qs.length+'</div>';
@@ -1166,25 +1198,72 @@ function paintPractice(){
       btn.addEventListener('click',function(){ ans(btn, btn.getAttribute('data-l'), q.correct, k); });
     });
   }
+  var cf=document.getElementById('conf-'+k);
+  if(cf)cf.querySelectorAll('[data-conf]').forEach(function(b){
+    b.addEventListener('click',function(){setConfidence(b.getAttribute('data-conf')==='knew'?'knew':'guessed',ps.i);});
+  });
   var prev=document.getElementById('prac-prev');
   var next=document.getElementById('prac-next');
   if(prev) prev.addEventListener('click',function(){ if(ps.i>0){ ps.i--; paintPractice(); window.scrollTo({top:0,behavior:'smooth'}); }});
   if(next) next.addEventListener('click',function(){ if(!ps.done[ps.i]||ps.i>=ps.qs.length-1)return; ps.i++; paintPractice(); window.scrollTo({top:0,behavior:'smooth'}); });
 }
 function renderQs(qs,label){
-  practiceSet={qs:qs,i:0,label:label||'',uid:Date.now(),orders:[],picks:[],done:[]};
+  practiceSet={qs:qs,i:0,label:label||'',uid:Date.now(),orders:[],picks:[],done:[],confs:[],pend:[]};
   paintPractice();
   window.scrollTo({top:0,behavior:'smooth'});
 }
 function ans(btn,chosen,correct,k){const q=QDB[k];if(!q)return;
   const opts=document.getElementById('o-'+k);if(!opts||opts.dataset.done)return;opts.dataset.done='1';
-  const ok=chosen===correct;try{srsRecord(q,ok);}catch(e){}state.total++;if(ok){state.correct++;state.streak++;}else{state.streak=0;}
+  const ok=chosen===correct;
+  var prevB=null;try{var _r0=srsGet(q);prevB=_r0?(_r0.b||0):null;}catch(e){}
+  try{srsRecord(q,ok);}catch(e){}state.total++;if(ok){state.correct++;state.streak++;}else{state.streak=0;}
   if(!state.topicScores[q.topic])state.topicScores[q.topic]={total:0,correct:0};
   state.topicScores[q.topic].total++;if(ok)state.topicScores[q.topic].correct++;
-  state.reviewHistory.push({id:Date.now()+Math.random(),topic:q.topic,question:q.question,options:q.options,correct:q.correct,explanation:q.explanation,userAnswer:chosen,isCorrect:ok,ts:Date.now()});
+  var entry={id:Date.now()+Math.random(),topic:q.topic,question:q.question,options:q.options,correct:q.correct,explanation:q.explanation,userAnswer:chosen,isCorrect:ok,conf:null,ts:Date.now()};
+  state.reviewHistory.push(entry);
   opts.querySelectorAll('.opt').forEach(o=>{const l=o.dataset.l;if(l===correct)o.classList.add(ok&&l===chosen?'correct':'reveal-correct');else if(l===chosen&&!ok)o.classList.add('wrong');o.style.cursor='default';o.disabled=true;});
-  const ex=document.getElementById('ex-'+k),ext=document.getElementById('ext-'+k);if(ex&&ext){ext.textContent=q.explanation;ex.style.display='block';if(typeof coachAddAskButton==='function')try{coachAddAskButton(ex,q);}catch(_){}}
+  if(practiceSet){
+    if(!practiceSet.confs)practiceSet.confs=[];
+    if(!practiceSet.pend)practiceSet.pend=[];
+    practiceSet.confs[practiceSet.i]=null;
+    practiceSet.pend[practiceSet.i]=ok?{id:entry.id,prevB:prevB,q:q}:null;
+    practiceSet.picks[practiceSet.i]=chosen;
+    practiceSet.done[practiceSet.i]=1;
+    try{paintPractice();}catch(e){}
+  }
+  const ex=document.getElementById('ex-'+k);if(ex&&typeof coachAddAskButton==='function')try{coachAddAskButton(ex,q);}catch(_){}
   updateStats();save();try{practiceNote(chosen);}catch(e){}
+}
+
+/* Confidence on a correct answer. The answer is recorded as knowledge first, so
+   skipping the prompt leaves it advanced. Choosing "guessed" undoes that one
+   advance, counts the guess against its topic, and repaints the card. */
+function setConfidence(choiceRaw,idx){
+  var ps=practiceSet; if(!ps)return;
+  var i=(typeof idx==='number')?idx:ps.i;
+  var p=(ps.pend||[])[i]; if(!p)return;
+  var choice=(choiceRaw==='guessed')?'guessed':'knew';
+  if(!ps.confs)ps.confs=[];
+  ps.confs[i]=choice;
+  try{state.reviewHistory.forEach(function(r){if(r.id===p.id)r.conf=choice;});}catch(e){}
+  if(choice==='guessed'){
+    try{
+      var q=p.q||ps.qs[i], m=srsAll(), id=qid(q), r=m[id];
+      if(r){
+        r.guessed=(r.guessed||0)+1;
+        r.b=(p.prevB===null?0:p.prevB);
+        r.due=Date.now()+SRS_DAYS[r.b]*86400000;
+        m[id]=r;
+      }
+      if(!state.topicGuessed)state.topicGuessed={};
+      state.topicGuessed[q.topic]=(state.topicGuessed[q.topic]||0)+1;
+    }catch(e){}
+  }
+  ps.pend[i]=null;
+  updateStats();save();
+  try{paintPractice();}catch(e){}
+  var ex=document.getElementById('ex-'+ps.uid+'-'+i);
+  if(ex&&ps.qs[i]&&typeof coachAddAskButton==='function')try{coachAddAskButton(ex,ps.qs[i]);}catch(e){}
 }
 
 function buildRevFilters(){const sel=document.getElementById('rev-topic'),cur=sel.value;sel.innerHTML='<option value="">All topics</option>';[...new Set(state.reviewHistory.map(r=>r.topic))].forEach(t=>{const o=document.createElement('option');o.value=t;o.textContent=t;if(t===cur)o.selected=true;sel.appendChild(o);});}
@@ -1251,7 +1330,7 @@ function syncPayload(c){
     summary:{answered:state.total,accuracy:acc,answered7d:progSince(7),daysStudied:progDaysStudied(),
       lastStudied:progLastStudied(),mastered:sc.mastered||0,learning:sc.learning||0,struggling:sc.struggling||0,
       due:sc.due||0,mocks:eh.length,lastMock:eh.length?eh[eh.length-1].pct:null,bestMock:best,
-      weakest:ds.length?ds[0].name+' ('+ds[0].pct+'%)':'',cardsMastered:cc.mastered||0,
+      weakest:ds.length?ds[0].name+' ('+ds[0].pct+'%)':'',cardsMastered:cc.mastered||0,guessed:totalGuessed(),
       examDate:planGet().date||'',daysLeft:planDaysLeft(),readiness:(readiness()||{}).score,perDay:(planPace()||{}).perDay,coach:!!coachGetKey(),track:trackLabel(),sessions7d:todaySessions7()},
     result:resSummary(),
     report:progReportText()};
@@ -1339,11 +1418,16 @@ function planPace(){
   var recent=progSince(7)/7;
   return {daysLeft:dl,perDay:per,recent:Math.round(recent),onTrack:recent>=per*0.9,left:cv.left,due:due};
 }
+function totalGuessed(){
+  var g=state.topicGuessed||{},n=0;
+  Object.keys(g).forEach(function(k){n+=g[k]||0;});
+  return n;
+}
 function readiness(){
   if(state.total<20||typeof OUTLINE_WEIGHTS==='undefined')return null;
-  var pred=0,wsum=0;
+  var pred=0,wsum=0,guessed=state.topicGuessed||{};
   OUTLINE_WEIGHTS.forEach(function(d){
-    var t=0,c=0; d.topics.forEach(function(tp){var s=state.topicScores[tp];if(s){t+=s.total;c+=s.correct;}});
+    var t=0,c=0; d.topics.forEach(function(tp){var s=state.topicScores[tp];if(s){t+=s.total;c+=Math.max(0,s.correct-(guessed[tp]||0));}});
     pred+=d.weight*((c+SHRINK_N*GUESS)/(t+SHRINK_N)); wsum+=d.weight;
   });
   pred=wsum?pred/wsum*100:0;
@@ -1659,6 +1743,7 @@ function progReportText(){
   L.push('OVERALL');
   L.push('  Questions answered: '+state.total);
   L.push('  Accuracy: '+(acc===null?'--':acc+'%'));
+  L.push('  Guessed right: '+totalGuessed()+' (right without knowing, not counted toward readiness)');
   L.push('  Answered in last 7 days: '+progSince(7));
   L.push('  Days studied: '+progDaysStudied());
   L.push('  Last studied: '+progAgo(progLastStudied()));
@@ -1802,7 +1887,7 @@ function renderReview(){
   buildRevFilters();
   const tf=document.getElementById('rev-topic').value,rf=document.getElementById('rev-result').value;
   let items=[...state.reviewHistory].reverse();
-  if(tf)items=items.filter(r=>r.topic===tf);if(rf==='correct')items=items.filter(r=>r.isCorrect);if(rf==='wrong')items=items.filter(r=>!r.isCorrect);
+  if(tf)items=items.filter(r=>r.topic===tf);if(rf==='correct')items=items.filter(r=>r.isCorrect);if(rf==='wrong')items=items.filter(r=>!r.isCorrect);if(rf==='mis')items=items.filter(r=>!r.isCorrect||r.conf==='guessed');
   const n=items.length,nc=items.filter(r=>r.isCorrect).length;
   document.getElementById('rev-total').textContent=n;document.getElementById('rev-correct').textContent=nc;document.getElementById('rev-pct').textContent=n>0?Math.round(nc/n*100)+'%':'—';
   const con=document.getElementById('review-container');
@@ -1812,14 +1897,14 @@ function renderReview(){
       var cls=l===r.correct?'ro-c':(l===r.userAnswer&&!r.isCorrect?'ro-w':'');
       return '<div class="review-opt '+cls+'"><span style="font-weight:700;min-width:16px;flex-shrink:0">'+l+'</span><span>'+fEscape((r.options||{})[l]||'')+'</span></div>';
     }).join('');
-    return '<div class="review-card '+(r.isCorrect?'rc-c':'rc-w')+'"><div class="review-topic">'+fEscape(r.topic)+' &middot; '+(r.isCorrect?'&#10003; Correct':'&#10007; Incorrect')+'</div><div class="review-qtext">'+fEscape(r.question)+'</div><div class="review-opts">'+opts+'</div><div class="review-expl"><strong>Explanation:</strong> '+fEscape(r.explanation)+'</div></div>';
+    return '<div class="review-card '+(r.isCorrect?'rc-c':'rc-w')+'"><div class="review-topic">'+fEscape(r.topic)+' &middot; '+(r.isCorrect?'&#10003; Correct':'&#10007; Incorrect')+(r.isCorrect&&r.conf==='guessed'?' &middot; <span class="rev-guess">guessed</span>':'')+'</div><div class="review-qtext">'+fEscape(r.question)+'</div><div class="review-opts">'+opts+'</div><div class="review-expl"><strong>Explanation:</strong> '+fEscape(r.explanation)+'</div></div>';
   }).join('');
 }
-function clearAll(){if(!confirm('Clear all progress and review history? This cannot be undone.'))return;state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{}};initPools();save();updateStats();document.getElementById('questions-container').innerHTML='';renderReview();}
+function clearAll(){if(!confirm('Clear all progress and review history? This cannot be undone.'))return;state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},topicGuessed:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{}};initPools();save();updateStats();document.getElementById('questions-container').innerHTML='';renderReview();}
 
 function exportPDF(){
   const tf=document.getElementById('rev-topic').value,rf=document.getElementById('rev-result').value;
-  let items=[...state.reviewHistory];if(tf)items=items.filter(r=>r.topic===tf);if(rf==='correct')items=items.filter(r=>r.isCorrect);if(rf==='wrong')items=items.filter(r=>!r.isCorrect);
+  let items=[...state.reviewHistory];if(tf)items=items.filter(r=>r.topic===tf);if(rf==='correct')items=items.filter(r=>r.isCorrect);if(rf==='wrong')items=items.filter(r=>!r.isCorrect);if(rf==='mis')items=items.filter(r=>!r.isCorrect||r.conf==='guessed');
   if(!items.length){alert('No questions to export. Answer some questions first.');return;}
   if(typeof window.jspdf==='undefined'){alert('PDF library loading — try again in a moment.');return;}
   const {jsPDF}=window.jspdf;
@@ -1862,7 +1947,7 @@ function exportPDF(){
   doc.save('MD_Exam_Prep_Review.pdf');
 }
 
-function boot(){try{initPools();load();buildTopics();updateStats();setMode('random');}catch(e){console.error('Bootstrap error:',e);try{localStorage.removeItem(SK);}catch(_){}initPools();state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{}};buildTopics();updateStats();setMode('random');}}
+function boot(){try{initPools();load();buildTopics();updateStats();setMode('random');}catch(e){console.error('Bootstrap error:',e);try{localStorage.removeItem(SK);}catch(_){}initPools();state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},topicGuessed:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{}};buildTopics();updateStats();setMode('random');}}
 
 /* ===== Study Coach (offline retrieval + optional Claude) ===== */
 /* Study Coach glossary: [term, "alias|alias", definition] */

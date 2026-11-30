@@ -343,6 +343,24 @@ body.coach-open .c-fab-x{opacity:1;transform:rotate(0)}
 [data-theme="dark"] .res-btn.ghost{color:#dfe4ec;border-color:#39414f}
 .res-link{background:none;border:none;padding:0;font-size:11.5px;color:#8d97a8;text-decoration:underline;cursor:pointer;font-family:inherit;margin-top:8px}
 .res-err{font-size:12px;color:var(--sc-bad);margin-top:6px}
+  .conf{margin:12px 0 4px;padding:12px 14px;border:1px solid #dbe3ef;border-radius:10px;background:#f7fafd}
+  .conf-q{font-weight:700;font-size:0.9rem;margin-bottom:8px;color:#1a1a2e}
+  .conf-btns{display:flex;gap:8px;flex-wrap:wrap}
+  .conf-btn{border:1px solid #3b4a5f;background:#3b4a5f;color:#fff;border-radius:8px;padding:8px 14px;font-size:0.85rem;font-weight:600;cursor:pointer}
+  .conf-btn.ghost{background:#fff;color:#3b4a5f}
+  .conf-btn:hover{opacity:.88}
+  .conf-hint{font-size:0.75rem;color:#718096;margin-top:8px}
+  .conf-done{margin:10px 0 2px;font-size:0.8rem;font-weight:600;padding:8px 12px;border-radius:8px}
+  .conf-guessed{background:#fff4e5;color:#8a4b00;border:1px solid #f3d3a3}
+  .conf-knew{background:#eef6f2;color:#155c3f;border:1px solid #cfe6da}
+  .rev-guess{background:#fff4e5;color:#8a4b00;padding:1px 6px;border-radius:8px;font-weight:700}
+  [data-theme="dark"] .conf{background:#182437;border-color:#2b3b52}
+  [data-theme="dark"] .conf-q{color:#e6eefb}
+  [data-theme="dark"] .conf-hint{color:#9fb3cc}
+  [data-theme="dark"] .conf-btn.ghost{background:#182437;color:#c6dbf7;border-color:#3b5b86}
+  [data-theme="dark"] .conf-guessed{background:#3a2a12;color:#f0c48a;border-color:#5c4620}
+  [data-theme="dark"] .conf-knew{background:#12281f;color:#9fd8b8;border-color:#1f4633}
+  [data-theme="dark"] .rev-guess{background:#3a2a12;color:#f0c48a}
 </style>
 <script>(function(){try{var t=localStorage.getItem("ihub_theme");if(!t)t=(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
 </head>
@@ -418,6 +436,7 @@ body.coach-open .c-fab-x{opacity:1;transform:rotate(0)}
         <option value="">All results</option>
         <option value="correct">&#10003; Correct only</option>
         <option value="wrong">&#10007; Incorrect only</option>
+        <option value="mis">Misconceptions</option>
       </select>
     </div>
     <div class="review-actions">
@@ -517,10 +536,10 @@ const SK='ga_exam_v1';
 const OUTLINE_WEIGHTS=[{"key":"1","name":"Life: types of policies","weight":0.12,"items":15,"topics":["Life: types of policies and annuities"]},{"key":"2","name":"Life: riders, provisions, options, and exclusions","weight":0.12,"items":15,"topics":["Life: riders, provisions, options, and exclusions"]},{"key":"3","name":"Life: application, underwriting, and delivery","weight":0.096,"items":12,"topics":["Life: application, underwriting, and delivery","Insurance contract law"]},{"key":"4","name":"Life: retirement and other insurance concepts","weight":0.064,"items":8,"topics":["Life: retirement and other insurance concepts"]},{"key":"5","name":"Accident and sickness: types of policies","weight":0.128,"items":16,"topics":["Accident and sickness: types of policies"]},{"key":"6","name":"Accident and sickness: provisions, clauses, and riders","weight":0.12,"items":15,"topics":["Accident and sickness: provisions, clauses, and riders"]},{"key":"7","name":"Social insurance","weight":0.048,"items":6,"topics":["Medicare, Medicaid, and related coverage","Social Security benefits"]},{"key":"8","name":"Accident and sickness: other insurance concepts","weight":0.04,"items":5,"topics":["Accident and sickness: other insurance concepts"]},{"key":"9","name":"Accident and sickness: field underwriting","weight":0.064,"items":8,"topics":["Accident and sickness: field underwriting"]},{"key":"10","name":"Georgia laws common to life and accident and sickness","weight":0.152,"items":19,"topics":["Georgia laws common to life and accident and sickness"]},{"key":"11","name":"Georgia rules for life insurance only","weight":0.024,"items":3,"topics":["Georgia rules for life insurance only"]},{"key":"12","name":"Georgia rules for accident and sickness only","weight":0.024,"items":3,"topics":["Georgia rules for accident and sickness only"]}];
 
 
-let state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{}};
+let state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},topicGuessed:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{}};
 
-function save(){try{const d={total:state.total,correct:state.correct,streak:state.streak,topicScores:state.topicScores,reviewHistory:state.reviewHistory.slice(-500),examHistory:(state.examHistory||[]).slice(-20),srs:state.srs||{},cards:state.cards||{},seenIds:{}};ALL_TOPICS.forEach(t=>{if(state.seenIds[t])d.seenIds[t]=[...state.seenIds[t]];});localStorage.setItem(SK,JSON.stringify(d));}catch(e){}try{todayCheck();}catch(e){}try{syncMaybe();}catch(e){}}
-function load(){try{const s=localStorage.getItem(SK);if(!s)return;const p=JSON.parse(s);state.total=p.total||0;state.correct=p.correct||0;state.streak=p.streak||0;state.topicScores=p.topicScores||{};state.reviewHistory=Array.isArray(p.reviewHistory)?p.reviewHistory:[];state.examHistory=Array.isArray(p.examHistory)?p.examHistory:[];state.srs=(p.srs&&typeof p.srs==='object')?p.srs:{};state.cards=(p.cards&&typeof p.cards==='object')?p.cards:{};state.seenIds={};if(p.seenIds)Object.keys(p.seenIds).forEach(t=>{state.seenIds[t]=new Set(p.seenIds[t]);});}catch(e){}}
+function save(){try{const d={total:state.total,correct:state.correct,streak:state.streak,topicScores:state.topicScores,topicGuessed:state.topicGuessed||{},reviewHistory:state.reviewHistory.slice(-500),examHistory:(state.examHistory||[]).slice(-20),srs:state.srs||{},cards:state.cards||{},seenIds:{}};ALL_TOPICS.forEach(t=>{if(state.seenIds[t])d.seenIds[t]=[...state.seenIds[t]];});localStorage.setItem(SK,JSON.stringify(d));}catch(e){}try{todayCheck();}catch(e){}try{syncMaybe();}catch(e){}}
+function load(){try{const s=localStorage.getItem(SK);if(!s)return;const p=JSON.parse(s);state.total=p.total||0;state.correct=p.correct||0;state.streak=p.streak||0;state.topicScores=p.topicScores||{};state.topicGuessed=(p.topicGuessed&&typeof p.topicGuessed==='object')?p.topicGuessed:{};state.reviewHistory=Array.isArray(p.reviewHistory)?p.reviewHistory:[];state.examHistory=Array.isArray(p.examHistory)?p.examHistory:[];state.srs=(p.srs&&typeof p.srs==='object')?p.srs:{};state.cards=(p.cards&&typeof p.cards==='object')?p.cards:{};state.seenIds={};if(p.seenIds)Object.keys(p.seenIds).forEach(t=>{state.seenIds[t]=new Set(p.seenIds[t]);});}catch(e){}}
 
 const POOLS={},PIDX={},QDB={};
 function initPools(){ALL_TOPICS.forEach(t=>{POOLS[t]=shuffle(BANK.filter(q=>q.topic===t));PIDX[t]=0;});}
@@ -540,16 +559,22 @@ var SRS_DAYS=[0,1,3,7,14,30];
 var SRS_MAX=5;
 function srsAll(){ if(!state.srs)state.srs={}; return state.srs; }
 function srsGet(q){ return srsAll()[qid(q)]||null; }
-function srsRecord(q,ok){
+function srsRecord(q,ok,guessed){
   var m=srsAll(), id=qid(q), r=m[id];
   if(!r)r={b:0,seen:0,missed:0,due:0};
   r.seen=(r.seen||0)+1;
-  if(ok){ r.b=Math.min(SRS_MAX,(r.b||0)+1); }
+  if(ok){
+    /* A correct answer the student says was a guess keeps the box where it was.
+       It still schedules from now, so it comes back on that box's interval. */
+    if(guessed){ r.guessed=(r.guessed||0)+1; }
+    else { r.b=Math.min(SRS_MAX,(r.b||0)+1); }
+  }
   else  { r.b=0; r.missed=(r.missed||0)+1; }
   r.last=Date.now();
   r.due=Date.now()+SRS_DAYS[r.b]*86400000;
   m[id]=r;
 }
+
 function srsDueList(){
   var now=Date.now(), m=srsAll(), out=[];
   BANK.forEach(function(q){
@@ -939,12 +964,71 @@ function renderQs(qs,label){
 }
 function ans(btn,chosen,correct,k){const q=QDB[k];if(!q)return;
   const opts=document.getElementById('o-'+k);if(!opts||opts.dataset.done)return;opts.dataset.done='1';
-  const ok=chosen===correct;try{srsRecord(q,ok);}catch(e){}state.total++;if(ok){state.correct++;state.streak++;}else{state.streak=0;}
+  const ok=chosen===correct;
+  var prevB=null;try{var _r0=srsGet(q);prevB=_r0?(_r0.b||0):null;}catch(e){}
+  try{srsRecord(q,ok);}catch(e){}state.total++;if(ok){state.correct++;state.streak++;}else{state.streak=0;}
   if(!state.topicScores[q.topic])state.topicScores[q.topic]={total:0,correct:0};
   state.topicScores[q.topic].total++;if(ok)state.topicScores[q.topic].correct++;
-  state.reviewHistory.push({id:Date.now()+Math.random(),topic:q.topic,question:q.question,options:q.options,correct:q.correct,explanation:q.explanation,userAnswer:chosen,isCorrect:ok,ts:Date.now()});
+  var entry={id:Date.now()+Math.random(),topic:q.topic,question:q.question,options:q.options,correct:q.correct,explanation:q.explanation,userAnswer:chosen,isCorrect:ok,conf:null,ts:Date.now()};
+  state.reviewHistory.push(entry);
   opts.querySelectorAll('.opt').forEach(o=>{const l=o.dataset.l;if(l===correct)o.classList.add(ok&&l===chosen?'correct':'reveal-correct');else if(l===chosen&&!ok)o.classList.add('wrong');o.style.cursor='default';o.disabled=true;});
-  const ex=document.getElementById('ex-'+k),ext=document.getElementById('ext-'+k);if(ex&&ext){ext.textContent=q.explanation;ex.style.display='block';if(typeof coachAddAskButton==='function')try{coachAddAskButton(ex,q);}catch(_){}}
+  const ex=document.getElementById('ex-'+k),ext=document.getElementById('ext-'+k);if(ex&&ext){ext.textContent=q.explanation;ex.style.display='block';if(ok&&typeof askConfidence==='function')try{askConfidence(q,k,entry.id,prevB);}catch(_){}if(typeof coachAddAskButton==='function')try{coachAddAskButton(ex,q);}catch(_){}}
+  updateStats();save();
+}
+
+/* Confidence on a correct answer. The answer is recorded as knowledge first, so
+   skipping the prompt leaves it advanced. Choosing "guessed" undoes that one
+   advance, counts the guess against its topic, and replaces the prompt. */
+function askConfidence(q,k,entryId,prevB){
+  var ex=document.getElementById('ex-'+k);
+  if(!ex||!ex.insertBefore||document.getElementById('conf-'+k))return;
+  var ctx={q:q,prevB:prevB,id:entryId,k:k,done:false};
+  var box=document.createElement('div');
+  box.className='conf'; box.id='conf-'+k;
+  var head=document.createElement('div');
+  head.className='conf-q'; head.textContent='Did you know it, or did you guess?';
+  var row=document.createElement('div');
+  row.className='conf-btns';
+  function mk(label,choice,ghost){
+    var b=document.createElement('button');
+    b.type='button'; b.className='conf-btn'+(ghost?' ghost':''); b.textContent=label;
+    b.addEventListener('click',function(){setConfidence(choice,ctx);});
+    row.appendChild(b);
+  }
+  mk('I knew it','knew',false);
+  mk('I guessed','guessed',true);
+  var hint=document.createElement('div');
+  hint.className='conf-hint';
+  hint.textContent='A guess does not move this question up the review schedule.';
+  box.appendChild(head); box.appendChild(row); box.appendChild(hint);
+  ex.insertBefore(box,ex.firstChild);
+}
+
+function setConfidence(choice,ctx){
+  if(!ctx||ctx.done)return;
+  ctx.done=true;
+  var conf=(choice==='guessed')?'guessed':'knew';
+  try{state.reviewHistory.forEach(function(r){if(r.id===ctx.id)r.conf=conf;});}catch(e){}
+  if(conf==='guessed'){
+    try{
+      var m=srsAll(), id=qid(ctx.q), r=m[id];
+      if(r){
+        r.guessed=(r.guessed||0)+1;
+        r.b=(ctx.prevB===null?0:ctx.prevB);
+        r.due=Date.now()+SRS_DAYS[r.b]*86400000;
+        m[id]=r;
+      }
+      if(!state.topicGuessed)state.topicGuessed={};
+      state.topicGuessed[ctx.q.topic]=(state.topicGuessed[ctx.q.topic]||0)+1;
+    }catch(e){}
+  }
+  var node=document.getElementById('conf-'+ctx.k);
+  if(node&&node.parentNode&&node.parentNode.replaceChild){
+    var note=document.createElement('div');
+    note.className='conf-done '+(conf==='guessed'?'conf-guessed':'conf-knew');
+    note.textContent=conf==='guessed'?'Marked guessed. It comes back on its current step, not one higher.':'Marked as known.';
+    node.parentNode.replaceChild(note,node);
+  }
   updateStats();save();
 }
 
@@ -1026,7 +1110,7 @@ function syncPayload(c){
     summary:{answered:state.total,accuracy:acc,answered7d:progSince(7),daysStudied:progDaysStudied(),
       lastStudied:progLastStudied(),mastered:sc.mastered||0,learning:sc.learning||0,struggling:sc.struggling||0,
       due:sc.due||0,mocks:eh.length,lastMock:eh.length?eh[eh.length-1].pct:null,bestMock:best,
-      weakest:ds.length?ds[0].name+' ('+ds[0].pct+'%)':'',cardsMastered:cc.mastered||0,
+      weakest:ds.length?ds[0].name+' ('+ds[0].pct+'%)':'',cardsMastered:cc.mastered||0,guessed:totalGuessed(),
       examDate:planGet().date||'',daysLeft:planDaysLeft(),readiness:(readiness()||{}).score,perDay:(planPace()||{}).perDay,coach:!!coachGetKey(),track:gaTrackTag(),sessions7d:todaySessions7()},
     result:resSummary(),
     report:progReportText()};
@@ -1121,11 +1205,16 @@ function planPace(){
   var recent=progSince(7)/7;
   return {daysLeft:dl,perDay:per,recent:Math.round(recent),onTrack:recent>=per*0.9,left:cv.left,due:due};
 }
+function totalGuessed(){
+  var g=state.topicGuessed||{},n=0;
+  Object.keys(g).forEach(function(k){n+=g[k]||0;});
+  return n;
+}
 function readiness(){
   if(state.total<20||typeof OUTLINE_WEIGHTS==='undefined')return null;
-  var pred=0,wsum=0;
+  var pred=0,wsum=0,guessed=state.topicGuessed||{};
   OUTLINE_WEIGHTS.forEach(function(d){
-    var t=0,c=0; d.topics.forEach(function(tp){var s=state.topicScores[tp];if(s){t+=s.total;c+=s.correct;}});
+    var t=0,c=0; d.topics.forEach(function(tp){var s=state.topicScores[tp];if(s){t+=s.total;c+=Math.max(0,s.correct-(guessed[tp]||0));}});
     pred+=d.weight*((c+SHRINK_N*GUESS)/(t+SHRINK_N)); wsum+=d.weight;
   });
   pred=wsum?pred/wsum*100:0;
@@ -1444,6 +1533,7 @@ function progReportText(){
   L.push('OVERALL');
   L.push('  Questions answered: '+state.total);
   L.push('  Accuracy: '+(acc===null?'--':acc+'%'));
+  L.push('  Guessed right: '+totalGuessed()+' (right without knowing, not counted toward readiness)');
   L.push('  Answered in last 7 days: '+progSince(7));
   L.push('  Days studied: '+progDaysStudied());
   L.push('  Last studied: '+progAgo(progLastStudied()));
@@ -1587,23 +1677,23 @@ function renderReview(){
   buildRevFilters();
   const tf=document.getElementById('rev-topic').value,rf=document.getElementById('rev-result').value;
   let items=[...state.reviewHistory].reverse();
-  if(tf)items=items.filter(r=>r.topic===tf);if(rf==='correct')items=items.filter(r=>r.isCorrect);if(rf==='wrong')items=items.filter(r=>!r.isCorrect);
+  if(tf)items=items.filter(r=>r.topic===tf);if(rf==='correct')items=items.filter(r=>r.isCorrect);if(rf==='wrong')items=items.filter(r=>!r.isCorrect);if(rf==='mis')items=items.filter(r=>!r.isCorrect||r.conf==='guessed');
   const n=items.length,nc=items.filter(r=>r.isCorrect).length;
   document.getElementById('rev-total').textContent=n;document.getElementById('rev-correct').textContent=nc;document.getElementById('rev-pct').textContent=n>0?Math.round(nc/n*100)+'%':'—';
   const con=document.getElementById('review-container');
   if(!items.length){con.innerHTML='<div class="review-empty">No answered questions yet.<br>Complete practice questions to build your review list.</div>';return;}
   con.innerHTML=items.map(function(r){
-    return '<div class="review-card '+(r.isCorrect?'rc-c':'rc-w')+'"><div class="review-topic">'+fEscape(r.topic)+' &middot; '+(r.isCorrect?'&#10003; Correct':'&#10007; Incorrect')+'</div><div class="review-qtext">'+fEscape(r.question)+'</div><div class="review-opts">'+['A','B','C','D'].map(function(l){
+    return '<div class="review-card '+(r.isCorrect?'rc-c':'rc-w')+'"><div class="review-topic">'+fEscape(r.topic)+' &middot; '+(r.isCorrect?'&#10003; Correct':'&#10007; Incorrect')+(r.isCorrect&&r.conf==='guessed'?' &middot; <span class="rev-guess">guessed</span>':'')+'</div><div class="review-qtext">'+fEscape(r.question)+'</div><div class="review-opts">'+['A','B','C','D'].map(function(l){
       var cls=l===r.correct?'ro-c':(l===r.userAnswer&&!r.isCorrect?'ro-w':'');
       return '<div class="review-opt '+cls+'"><span style="font-weight:700;min-width:16px;flex-shrink:0">'+l+'</span><span>'+fEscape((r.options||{})[l]||'')+'</span></div>';
     }).join('')+'</div><div class="review-expl"><strong>Explanation:</strong> '+fEscape(r.explanation||'')+'</div></div>';
   }).join('');
 }
-function clearAll(){if(!confirm('Clear all progress and review history? This cannot be undone.'))return;state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{}};initPools();save();updateStats();document.getElementById('questions-container').innerHTML='';renderReview();}
+function clearAll(){if(!confirm('Clear all progress and review history? This cannot be undone.'))return;state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},topicGuessed:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{}};initPools();save();updateStats();document.getElementById('questions-container').innerHTML='';renderReview();}
 
 function exportPDF(){
   const tf=document.getElementById('rev-topic').value,rf=document.getElementById('rev-result').value;
-  let items=[...state.reviewHistory];if(tf)items=items.filter(r=>r.topic===tf);if(rf==='correct')items=items.filter(r=>r.isCorrect);if(rf==='wrong')items=items.filter(r=>!r.isCorrect);
+  let items=[...state.reviewHistory];if(tf)items=items.filter(r=>r.topic===tf);if(rf==='correct')items=items.filter(r=>r.isCorrect);if(rf==='wrong')items=items.filter(r=>!r.isCorrect);if(rf==='mis')items=items.filter(r=>!r.isCorrect||r.conf==='guessed');
   if(!items.length){alert('No questions to export. Answer some questions first.');return;}
   if(typeof window.jspdf==='undefined'){alert('PDF library loading — try again in a moment.');return;}
   const {jsPDF}=window.jspdf;
@@ -1647,7 +1737,7 @@ function exportPDF(){
   doc.save('GA_Exam_Prep_Review.pdf');
 }
 
-function boot(){try{initPools();load();buildTopics();updateStats();setMode('random');}catch(e){console.error('Bootstrap error:',e);try{localStorage.removeItem(SK);}catch(_){}initPools();state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{}};buildTopics();updateStats();setMode('random');}}
+function boot(){try{initPools();load();buildTopics();updateStats();setMode('random');}catch(e){console.error('Bootstrap error:',e);try{localStorage.removeItem(SK);}catch(_){}initPools();state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},topicGuessed:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{}};buildTopics();updateStats();setMode('random');}}
 
 /* ===== Study Coach (offline retrieval + optional Claude) ===== */
 /* Study Coach glossary: [term, "alias|alias", definition] */
