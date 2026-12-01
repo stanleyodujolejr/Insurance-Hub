@@ -73,6 +73,11 @@ assert.match(gaHtml, /conf-change/, 'GA confidence change button');
 assert.match(gaHtml, /statHoldPush\(k\);/, 'GA header stats wait for every answer');
 assert.equal(/if\(ok\)statHoldPush/.test(gaHtml), false, 'GA a wrong answer holds the header too');
 assert.match(gaHtml, /statHoldClear\(ctx\.k\);/, 'GA reveal releases the header stats');
+assert.match(gaHtml, /function confSkipped/, 'GA skip recorder');
+assert.match(gaHtml, /function confAbandonAll/, 'GA abandoned prompts resolved');
+assert.match(gaHtml, /Q'\+\(prior\+i\+1\)/, 'GA question numbers do not repeat across sets');
+assert.match(gaHtml, /Skipped the prompt: /, 'GA report skip line');
+assert.match(gaHtml, /function confCalibration/, 'GA calibration helper');
 assert.match(gaHtml, /Answer and explanation stay hidden until you choose/, 'GA prompt hides the reveal');
 assert.equal(/if\(!ok\)\{ext\.textContent=q\.explanation/.test(gaHtml), false, 'GA wrong answers now wait for the prompt');
 assert.match(gaHtml, /if\(!_asked\)revealAnswered/, 'GA reveals if the prompt cannot be placed');
@@ -640,7 +645,7 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   /* A wrong answer asks too, holds the header, and releases on Skip. */
   const wrongQ = page.__bank[6];
   st.total = 0; st.correct = 0; st.streak = 0;
-  st.topicScores = {}; st.topicGuessed = {}; st.confAsked = 0; st.confAnswered = 0;
+  st.topicScores = {}; st.topicGuessed = {}; st.topicSkipped = {}; st.confAsked = 0; st.confAnswered = 0; st.confSkipped = 0;
   hist.length = 0;
   const realAsk = page.askConfidence;
   const asked = [];
@@ -656,9 +661,13 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   assert.equal(page.document.getElementById('stat-total').textContent, 0, 'GA header Done waits on a wrong answer');
   assert.equal(page.document.getElementById('stat-correct').textContent, 0, 'GA header Correct stays put');
   assert.equal(page.document.getElementById('stat-streak').textContent, 0, 'GA header Streak stays put');
-  page.skipConfidence({ k: 'wrong-0', q: wrongQ, picked: badPick });
+  const wrongEntry = hist[hist.length - 1];
+  page.skipConfidence({ k: 'wrong-0', q: wrongQ, picked: badPick, id: wrongEntry.id });
   assert.equal(page.document.getElementById('stat-total').textContent, 1, 'GA skip releases header Done after a wrong answer');
   assert.equal(page.document.getElementById('stat-correct').textContent, 0, 'GA a wrong answer never counts as Correct');
+  assert.equal(st.confSkipped, 1, 'GA a skipped prompt is counted');
+  assert.equal(st.topicSkipped[wrongQ.topic], undefined, 'GA a skipped miss is not a skipped known answer');
+  assert.equal(wrongEntry.conf, 'skipped', 'GA the skipped entry is marked skipped');
 
   /* Choosing guessed on a miss records the confidence without a second penalty. */
   page.srsAll()[page.qid(wrongQ)] = { b: 0, seen: 1, missed: 1, due: 0 };
@@ -677,6 +686,36 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   assert.equal(page.srsGet(wrongQ).b, 0, 'GA marking a miss known keeps the miss');
   assert.equal(missEntry.conf, 'knew', 'GA the change updates the missed entry');
   page.askConfidence = realAsk;
+
+  /* A prompt left behind when a new set starts releases its hold and is counted. */
+  st.total = 0; st.correct = 0; st.streak = 0;
+  st.topicScores = {}; st.topicGuessed = {}; st.topicSkipped = {}; st.confAsked = 0; st.confAnswered = 0; st.confSkipped = 0;
+  hist.length = 0;
+  page.askConfidence = function () { return true; };
+  page.__qdb['ghost-0'] = wrongQ;
+  page.ans(null, wrongQ.correct, wrongQ.correct, 'ghost-0');
+  assert.equal(page.document.getElementById('stat-correct').textContent, 0, 'GA header holds the abandoned answer');
+  const ghostEntry = hist[hist.length - 1];
+  page.confOpen['ghost-0'] = { ctx: { q: wrongQ, k: 'ghost-0', id: ghostEntry.id, ok: true } };
+  page.confAbandonAll(true);
+  assert.equal(st.confSkipped, 1, 'GA an abandoned prompt is counted as skipped');
+  assert.equal(ghostEntry.conf, 'skipped', 'GA an abandoned entry is marked skipped');
+  assert.equal(st.topicSkipped[wrongQ.topic], 1, 'GA an abandoned known answer stops counting as known');
+  assert.equal(page.document.getElementById('stat-correct').textContent, 1, 'GA abandoning releases the header');
+  page.askConfidence = realAsk;
+
+  /* Calibration pairs a stated confidence with the next attempt on that question. */
+  hist.length = 0;
+  hist.push({ id: 'c1', question: 'same one', userAnswer: 'A', isCorrect: true, conf: 'knew', topic: 'T', options: { A: 'a' }, correct: 'A', explanation: 'e', ts: 1 });
+  hist.push({ id: 'c2', question: 'same one', userAnswer: 'A', isCorrect: true, conf: null, topic: 'T', options: { A: 'a' }, correct: 'A', explanation: 'e', ts: 2 });
+  hist.push({ id: 'c3', question: 'guess one', userAnswer: 'B', isCorrect: false, conf: 'guessed', topic: 'T', options: { A: 'a' }, correct: 'A', explanation: 'e', ts: 3 });
+  hist.push({ id: 'c4', question: 'guess one', userAnswer: 'A', isCorrect: true, conf: null, topic: 'T', options: { A: 'a' }, correct: 'A', explanation: 'e', ts: 4 });
+  const gcal = page.confCalibration();
+  assert.equal(gcal.knewN, 1, 'GA calibration counts a knew claim');
+  assert.equal(gcal.knewRight, 1, 'GA calibration follows a knew claim');
+  assert.equal(gcal.guessN, 1, 'GA calibration counts a guess claim');
+  assert.equal(gcal.guessRight, 1, 'GA calibration sees the right next try after a guess');
+  assert.match(page.progReportText(), /Said guessed, next try right: 1 of 1 \(100%\)/, 'GA report shows calibration');
 
   const persisted = Object.keys(page.__store).map(function (k) {
     try { return JSON.parse(page.__store[k]); } catch (e) { return null; }

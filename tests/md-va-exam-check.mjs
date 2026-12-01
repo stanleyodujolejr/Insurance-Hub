@@ -48,6 +48,12 @@ for (const [name, html] of [['MD', mdHtml], ['VA', vaHtml]]) {
   assert.equal(html.indexOf('if(done&&picked===q.correct)'), -1, name + ' the prompt is not limited to correct answers');
   assert.match(html, /if\(done&&!revealed\)/, name + ' every answer asks before revealing');
   assert.match(html, /statHoldClear\(ps\.uid\+'-'\+i\);/, name + ' the choice releases the header stats');
+  assert.match(html, /topicSkipped/, name + ' skips tracked by topic');
+  assert.match(html, /function confSkipped/, name + ' skip recorder');
+  assert.match(html, /function confAbandon/, name + ' abandoned prompts resolved');
+  assert.match(html, /Skipped the prompt: /, name + ' report skip line');
+  assert.match(html, /function confCalibration/, name + ' calibration helper');
+  assert.match(html, /Said knew it, next try right: /, name + ' calibration report line');
 }
 
 function boot(html, stateCode) {
@@ -568,7 +574,7 @@ function confidenceChecks(page, label) {
   assert.match(postHtml, new RegExp('id="ext-' + preK + '">[^<]'), label + ' explanation is shown after the choice');
   assert.equal(st.confAnswered, 1, label + ' the guess counts as answered confidence');
   assert.match(page.progReportText(), /Confidence answered: 1 of 1 \(100%\)/, label + ' adoption after choosing');
-  assert.match(page.progReportText(), /Known accuracy: 0% \(excludes guessed answers\)/, label + ' known accuracy excludes the guess');
+  assert.match(page.progReportText(), /Known accuracy: 0% \(excludes guessed and skipped answers\)/, label + ' known accuracy excludes the guess');
   assert.equal(page.srsGet(q).b, 1, label + ' guessed undoes the advance');
   assert.equal(hist[0].conf, 'guessed', label + ' review entry marked guessed');
   assert.equal(st.topicGuessed[q.topic], 1, label + ' topic guess counted');
@@ -594,6 +600,51 @@ function confidenceChecks(page, label) {
   assert.equal(page.practiceSet.pend[0], null, label + ' skip clears the pending choice');
   assert.ok(skipHtml.includes('id="ext-skip-0">') && /id="ext-skip-0">[^<]/.test(skipHtml), label + ' skip shows the explanation');
   assert.equal(/data-conf-skip/.test(skipHtml), false, label + ' skip removes the prompt');
+  assert.equal(hist[0].conf, 'skipped', label + ' skip marks the review entry');
+  assert.equal(st.confSkipped, 1, label + ' skip is counted');
+  assert.equal(st.topicSkipped[q.topic], 1, label + ' a skipped correct answer is not knowledge');
+  assert.equal(page.knownCorrect(q.topic), 0, label + ' known answers exclude the skip');
+  assert.match(page.progReportText(), /Skipped the prompt: 1/, label + ' report shows the skip');
+
+  /* A prompt left behind when a new set starts is recorded and stops holding the header. */
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.topicSkipped = {}; st.confAsked = 0; st.confAnswered = 0; st.confSkipped = 0;
+  hist.length = 0;
+  page.srsAll()[id] = { b: 1, seen: 1, missed: 0, due: 0 };
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'ab', orders: [], picks: [], done: [], revealed: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'ab-0');
+  assert.equal(page.document.getElementById('stat-total').textContent, 0, label + ' the header holds the abandoned answer');
+  page.renderQs([page.__bank[2]], 'next');
+  assert.equal(st.confSkipped, 1, label + ' an abandoned prompt is counted as skipped');
+  assert.equal(st.topicSkipped[q.topic], 1, label + ' an abandoned correct answer stops counting as known');
+  assert.equal(hist[0].conf, 'skipped', label + ' the abandoned entry is marked skipped');
+  assert.equal(page.document.getElementById('stat-total').textContent, 1, label + ' the header unfreezes when the set is replaced');
+
+  /* A former guess stops counting once the same question is answered and marked known. */
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.topicSkipped = {}; st.confAsked = 0; st.confAnswered = 0; st.confSkipped = 0;
+  hist.length = 0;
+  page.srsAll()[id] = { b: 2, seen: 3, missed: 0, due: 0, lastConf: 'guessed', guessed: 1 };
+  st.topicGuessed[q.topic] = 1;
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'old', orders: [], picks: [], done: [], revealed: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'old-0');
+  page.setConfidence('knew');
+  assert.equal(st.topicGuessed[q.topic], 0, label + ' an old guess stops counting when the question is known');
+  assert.equal(page.srsGet(q).lastConf, 'knew', label + ' the old guess classification is replaced');
+  assert.equal(page.knownCorrect(q.topic), 1, label + ' the known answer counts again');
+
+  /* Calibration pairs a stated confidence with the next attempt on that question. */
+  hist.length = 0;
+  hist.push({ id: 'c1', question: 'same one', userAnswer: 'A', isCorrect: true, conf: 'knew', topic: 'T', options: { A: 'a' }, correct: 'A', explanation: 'e', ts: 1 });
+  hist.push({ id: 'c2', question: 'same one', userAnswer: 'A', isCorrect: true, conf: null, topic: 'T', options: { A: 'a' }, correct: 'A', explanation: 'e', ts: 2 });
+  hist.push({ id: 'c3', question: 'guess one', userAnswer: 'A', isCorrect: true, conf: 'guessed', topic: 'T', options: { A: 'a' }, correct: 'A', explanation: 'e', ts: 3 });
+  hist.push({ id: 'c4', question: 'guess one', userAnswer: 'B', isCorrect: false, conf: null, topic: 'T', options: { A: 'a' }, correct: 'A', explanation: 'e', ts: 4 });
+  const cal = page.confCalibration();
+  assert.equal(cal.knewN, 1, label + ' calibration counts a knew claim');
+  assert.equal(cal.knewRight, 1, label + ' calibration follows a knew claim');
+  assert.equal(cal.guessN, 1, label + ' calibration counts a guess claim');
+  assert.equal(cal.guessRight, 0, label + ' calibration sees the miss after a guess');
+  assert.match(page.progReportText(), /Said knew it, next try right: 1 of 1 \(100%\)/, label + ' report shows calibration');
 
   /* Changing the choice reverses the old effect, then applies the new one. */
   st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.confAsked = 0; st.confAnswered = 0;
