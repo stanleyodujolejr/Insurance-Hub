@@ -353,6 +353,7 @@ body.coach-open .c-fab-x{opacity:1;transform:rotate(0)}
   .conf-btn:hover{opacity:.88}
   .conf-hint{font-size:0.75rem;color:#718096;margin-top:8px}
   .conf-done{margin:10px 0 2px;font-size:0.8rem;font-weight:600;padding:8px 12px;border-radius:8px}
+  .conf-change{margin-left:7px;border:none;background:none;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;padding:0}
   .conf-guessed{background:#fff4e5;color:#8a4b00;border:1px solid #f3d3a3}
   .conf-knew{background:#eef6f2;color:#155c3f;border:1px solid #cfe6da}
   .conf:focus{outline:2px solid #1B6F50;outline-offset:2px}
@@ -1015,42 +1016,52 @@ function askConfidence(q,k,entryId,prevB){
 }
 
 function setConfidence(choice,ctx){
-  if(!ctx||ctx.done)return;
-  ctx.done=true;
-  state.confAnswered=(state.confAnswered||0)+1;
+  if(!ctx)return;
   var conf=(choice==='guessed')?'guessed':'knew';
+  var prev=ctx.choice||null;
+  if(prev===conf)return;
+  if(!prev)state.confAnswered=(state.confAnswered||0)+1;
+  ctx.choice=conf;
+  ctx.done=true;
   try{state.reviewHistory.forEach(function(r){if(r.id===ctx.id)r.conf=conf;});}catch(e){}
-  if(conf==='guessed'){
-    try{
-      var m=srsAll(), id=qid(ctx.q), r=m[id];
-      if(r){
-        r.guessed=(r.guessed||0)+1;
-        r.b=(ctx.prevB===null?0:ctx.prevB);
-        r.due=Date.now()+Math.min(SRS_DAYS[r.b],1)*86400000;
-        r.lastConf='guessed';
-        m[id]=r;
+  try{
+    var m=srsAll(), id=qid(ctx.q), r=m[id], base=(ctx.prevB===null?0:ctx.prevB);
+    if(r){
+      if(prev==='guessed'){
+        r.guessed=Math.max(0,(r.guessed||0)-1);
+        if(state.topicGuessed&&state.topicGuessed[ctx.q.topic])state.topicGuessed[ctx.q.topic]=Math.max(0,state.topicGuessed[ctx.q.topic]-1);
       }
-      if(!state.topicGuessed)state.topicGuessed={};
-      state.topicGuessed[ctx.q.topic]=(state.topicGuessed[ctx.q.topic]||0)+1;
-    }catch(e){}
-  }else{
-    try{
-      var mk=srsAll(), idk=qid(ctx.q), rk=mk[idk];
-      if(rk){rk.lastConf='knew';mk[idk]=rk;}
-    }catch(e){}
-  }
+      if(conf==='guessed'){
+        r.b=base;
+        r.due=Date.now()+Math.min(SRS_DAYS[base],1)*86400000;
+        r.guessed=(r.guessed||0)+1;
+        r.lastConf='guessed';
+        if(!state.topicGuessed)state.topicGuessed={};
+        state.topicGuessed[ctx.q.topic]=(state.topicGuessed[ctx.q.topic]||0)+1;
+      }else{
+        if(prev==='guessed')r.b=Math.min(SRS_MAX,base+1);
+        r.due=Date.now()+SRS_DAYS[r.b]*86400000;
+        r.lastConf='knew';
+      }
+      m[id]=r;
+    }
+  }catch(e){}
   var node=document.getElementById('conf-'+ctx.k);
   if(node&&node.parentNode&&node.parentNode.replaceChild){
     var note=document.createElement('div');
     note.className='conf-done '+(conf==='guessed'?'conf-guessed':'conf-knew');
     note.setAttribute('role','status'); note.tabIndex=-1;
     note.textContent=conf==='guessed'?'Marked guessed. It comes back on its current step, not one higher.':'Marked as known.';
+    var ch=document.createElement('button');
+    ch.type='button'; ch.className='conf-change'; ch.textContent='Change';
+    ch.addEventListener('click',function(){ctx.done=false;setConfidence(conf==='guessed'?'knew':'guessed',ctx);});
+    note.appendChild(ch);
     node.parentNode.replaceChild(note,node);
     try{note.focus({preventScroll:true});}catch(e){}
   }
   updateStats();save();
-  /* A guess changes the report without changing total, so the save above skips it. */
-  if(conf==='guessed')try{syncSend(true);}catch(e){}
+  /* A guess change changes the report without changing total, so the save above skips it. */
+  if(conf==='guessed'||prev==='guessed')try{syncSend(true);}catch(e){}
 }
 
 function misconceptionQs(){

@@ -63,9 +63,10 @@ assert.match(gaHtml, /aria-label','Did you know this answer or guess\?'/, 'GA pr
 assert.match(gaHtml, /note.setAttribute\('role','status'\)/, 'GA note status');
 assert.match(gaHtml, /Practice misconceptions/, 'GA misconceptions button');
 assert.match(gaHtml, /if\(picked&&!isC\)/, 'GA mock records misses only');
-assert.match(gaHtml, /Math\.min\(SRS_DAYS\[r\.b\],1\)/, 'GA guessed due within a day');
+assert.match(gaHtml, /Math\.min\(SRS_DAYS\[[a-z.]+\],1\)/, 'GA guessed due within a day');
 assert.match(gaHtml, /Guessed this week: /, 'GA weekly guess line');
 assert.match(gaHtml, /AMBIGUOUS QUESTIONS/, 'GA ambiguous question list');
+assert.match(gaHtml, /conf-change/, 'GA confidence change button');
 const mdSyncUrl = mdHtml.match(/var IHUB_SYNC_URL='([^']+)'/)[1];
 assert.equal(gaHtml.includes(mdSyncUrl), true);
 assert.match(indexHtml, /href="GA_Exam_Prep\.html"/);
@@ -483,6 +484,20 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   assert.equal(st.topicGuessed[q.topic], 1, 'GA topic guess counted');
   page.setConfidence('guessed', ctx);
   assert.equal(st.topicGuessed[q.topic], 1, 'GA confidence applies once');
+
+  st.topicGuessed = {};
+  page.srsAll()[id] = { b: 2, seen: 2, missed: 0, due: 0 };
+  const cctx = { q: q, prevB: 1, id: 'c1', k: 'cz', done: false };
+  page.setConfidence('guessed', cctx);
+  assert.equal(page.srsGet(q).b, 1, 'GA change starts from the guess');
+  page.setConfidence('knew', cctx);
+  assert.equal(page.srsGet(q).b, 2, 'GA change to knew restores the advance');
+  assert.equal(page.srsGet(q).guessed, 0, 'GA change to knew removes the guess count');
+  assert.equal(st.topicGuessed[q.topic], 0, 'GA change to knew clears the topic guess');
+  assert.equal(page.srsGet(q).lastConf, 'knew', 'GA change stores the new confidence');
+  page.setConfidence('guessed', cctx);
+  assert.equal(page.srsGet(q).b, 1, 'GA change back to guessed undoes the advance');
+  assert.equal(page.srsGet(q).guessed, 1, 'GA change back to guessed counts once');
 
   hist.length = 0;
   hist.push({ ...base, id: 'k1', question: 'knew one', userAnswer: 'A', isCorrect: true, conf: null });

@@ -39,9 +39,10 @@ for (const [name, html] of [['MD', mdHtml], ['VA', vaHtml]]) {
   assert.match(html, /class="conf-done[^"]*" role="status" tabindex="-1"/, name + ' note status');
   assert.match(html, /Practice misconceptions/, name + ' misconceptions button');
   assert.match(html, /if\(picked&&!isC\)/, name + ' mock records misses only');
-  assert.match(html, /Math\.min\(SRS_DAYS\[r\.b\],1\)/, name + ' guessed due within a day');
+  assert.match(html, /Math\.min\(SRS_DAYS\[[a-z.]+\],1\)/, name + ' guessed due within a day');
   assert.match(html, /Guessed this week: /, name + ' weekly guess line');
   assert.match(html, /AMBIGUOUS QUESTIONS/, name + ' ambiguous question list');
+  assert.match(html, /data-conf-change/, name + ' confidence change button');
 }
 
 function boot(html, stateCode) {
@@ -552,6 +553,25 @@ function confidenceChecks(page, label) {
   assert.match(page.document.getElementById('questions-container').innerHTML, /Marked guessed/, label + ' prompt replaced by the note');
   page.setConfidence('guessed');
   assert.equal(st.topicGuessed[q.topic], 1, label + ' confidence applies once');
+
+  /* Changing the choice reverses the old effect, then applies the new one. */
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.confAsked = 0; st.confAnswered = 0;
+  hist.length = 0;
+  page.srsAll()[id] = { b: 1, seen: 1, missed: 0, due: 0 };
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'chg', orders: [], picks: [], done: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'chg-0');
+  page.setConfidence('guessed');
+  assert.equal(page.srsGet(q).b, 1, label + ' change starts from the guess');
+  page.setConfidence('knew');
+  assert.equal(page.srsGet(q).b, 2, label + ' change to knew restores the advance');
+  assert.equal(page.srsGet(q).guessed, 0, label + ' change to knew removes the guess count');
+  assert.equal(st.topicGuessed[q.topic], 0, label + ' change to knew clears the topic guess');
+  assert.equal(page.srsGet(q).lastConf, 'knew', label + ' change stores the new confidence');
+  assert.equal(hist[0].conf, 'knew', label + ' change updates the review entry');
+  page.setConfidence('guessed');
+  assert.equal(page.srsGet(q).b, 1, label + ' change back to guessed undoes the advance');
+  assert.equal(page.srsGet(q).guessed, 1, label + ' change back to guessed counts once');
 
   /* A wrong answer never asks. */
   st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {};
