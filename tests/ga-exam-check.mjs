@@ -67,6 +67,8 @@ assert.match(gaHtml, /Math\.min\(SRS_DAYS\[[a-z.]+\],1\)/, 'GA guessed due withi
 assert.match(gaHtml, /Guessed this week: /, 'GA weekly guess line');
 assert.match(gaHtml, /AMBIGUOUS QUESTIONS/, 'GA ambiguous question list');
 assert.match(gaHtml, /conf-change/, 'GA confidence change button');
+assert.match(gaHtml, /if\(ok\)statHoldPush\(k\);/, 'GA header stats wait for the choice');
+assert.match(gaHtml, /statHoldClear\(ctx\.k\);/, 'GA reveal releases the header stats');
 assert.match(gaHtml, /Answer and explanation stay hidden until you choose/, 'GA prompt hides the reveal');
 assert.match(gaHtml, /if\(!ok\)\{ext\.textContent=q\.explanation/, 'GA a correct answer withholds the explanation');
 assert.match(gaHtml, /askConfidence\(q,k,entry\.id,prevB,chosen\)/, 'GA prompt gets the chosen letter');
@@ -84,7 +86,7 @@ assert.match(vaHtml, /var COACH_STATE='VA'/);
 function boot(search) {
   let html = gaHtml.replace(
     'boot();',
-    'globalThis.__bank=BANK; globalThis.__outline=OUTLINE_WEIGHTS.slice(); globalThis.__tracks=TRACK_DEFS; globalThis.__lh=TRACK_LH; globalThis.__groups=TOPIC_GROUPS; globalThis.__gaTopics=GA_TOPICS; globalThis.__final=function(){return finalState;}; globalThis.__state=function(){return state;}; boot();'
+    'globalThis.__bank=BANK; globalThis.__outline=OUTLINE_WEIGHTS.slice(); globalThis.__tracks=TRACK_DEFS; globalThis.__lh=TRACK_LH; globalThis.__groups=TOPIC_GROUPS; globalThis.__gaTopics=GA_TOPICS; globalThis.__qdb=QDB; globalThis.__final=function(){return finalState;}; globalThis.__state=function(){return state;}; boot();'
   );
   const scripts = scriptsOf(html);
   function el(id) {
@@ -610,6 +612,22 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   st.topicGuessed[topic] = 9;
   const floor = page.readiness();
   assert.ok(floor && floor.practice >= 0, 'GA readiness never goes negative');
+
+  /* The header stays put until the confidence choice or Skip reveals the answer. */
+  const holdQ = page.__bank[5];
+  st.total = 0; st.correct = 0; st.streak = 0;
+  st.topicScores = {}; st.topicGuessed = {};
+  page.__qdb['hold-0'] = holdQ;
+  page.ans(null, holdQ.correct, holdQ.correct, 'hold-0');
+  assert.equal(page.document.getElementById('stat-correct').textContent, 0, 'GA header Correct waits for the choice');
+  assert.equal(page.document.getElementById('stat-total').textContent, 0, 'GA header Done waits for the choice');
+  assert.equal(page.document.getElementById('stat-pct').textContent, '\u2014', 'GA header Score waits for the choice');
+  assert.equal(page.document.getElementById('stat-streak').textContent, 0, 'GA header Streak waits for the choice');
+  page.skipConfidence({ k: 'hold-0', q: holdQ, picked: holdQ.correct });
+  assert.equal(page.document.getElementById('stat-correct').textContent, 1, 'GA skip releases header Correct');
+  assert.equal(page.document.getElementById('stat-total').textContent, 1, 'GA skip releases header Done');
+  assert.equal(page.document.getElementById('stat-pct').textContent, '100%', 'GA skip releases header Score');
+  assert.equal(page.document.getElementById('stat-streak').textContent, 1, 'GA skip releases header Streak');
 
   const persisted = Object.keys(page.__store).map(function (k) {
     try { return JSON.parse(page.__store[k]); } catch (e) { return null; }

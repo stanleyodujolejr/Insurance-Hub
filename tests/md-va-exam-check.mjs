@@ -43,6 +43,8 @@ for (const [name, html] of [['MD', mdHtml], ['VA', vaHtml]]) {
   assert.match(html, /Guessed this week: /, name + ' weekly guess line');
   assert.match(html, /AMBIGUOUS QUESTIONS/, name + ' ambiguous question list');
   assert.match(html, /data-conf-change/, name + ' confidence change button');
+  assert.match(html, /if\(ok\)statHoldPush\(k\);/, name + ' header stats wait for the choice');
+  assert.match(html, /statHoldClear\(ps\.uid\+'-'\+i\);/, name + ' the choice releases the header stats');
 }
 
 function boot(html, stateCode) {
@@ -539,6 +541,10 @@ function confidenceChecks(page, label) {
   page.paintPractice();
   page.ans(null, q.correct, q.correct, 'cf-0');
   assert.equal(st.confAsked, 1, label + ' a correct answer asks for confidence');
+  assert.equal(page.document.getElementById('stat-correct').textContent, 0, label + ' header Correct waits for the choice');
+  assert.equal(page.document.getElementById('stat-total').textContent, 0, label + ' header Done waits for the choice');
+  assert.equal(page.document.getElementById('stat-pct').textContent, '\u2014', label + ' header Score waits for the choice');
+  assert.equal(page.document.getElementById('stat-streak').textContent, 0, label + ' header Streak waits for the choice');
   assert.equal(st.confAnswered, 0, label + ' the prompt is not answered yet');
   assert.match(page.progReportText(), /Confidence answered: 0 of 1 \(0%\)/, label + ' adoption before choosing');
   assert.match(page.document.getElementById('questions-container').innerHTML, /Did you know it, or did you guess\?/, label + ' prompt after a correct answer');
@@ -550,6 +556,9 @@ function confidenceChecks(page, label) {
   assert.ok(preHtml.includes('id="ext-' + preK + '"></div>'), label + ' explanation text is withheld');
   assert.equal(page.practiceSet.revealed[0], 0, label + ' card is still unrevealed');
   page.setConfidence('guessed');
+  assert.equal(page.document.getElementById('stat-correct').textContent, 1, label + ' the choice releases header Correct');
+  assert.equal(page.document.getElementById('stat-total').textContent, 1, label + ' the choice releases header Done');
+  assert.equal(page.document.getElementById('stat-pct').textContent, '100%', label + ' the choice releases header Score');
   const postHtml = page.document.getElementById('questions-container').innerHTML;
   assert.equal(page.practiceSet.revealed[0], 1, label + ' choice reveals the card');
   assert.match(postHtml, /class="opt correct"/, label + ' correct option is shown after the choice');
@@ -572,7 +581,10 @@ function confidenceChecks(page, label) {
   page.paintPractice();
   page.ans(null, q.correct, q.correct, 'skip-0');
   assert.match(page.document.getElementById('questions-container').innerHTML, /data-conf-skip/, label + ' skip prompt visible');
+  assert.equal(page.document.getElementById('stat-correct').textContent, 0, label + ' the skip prompt still holds header Correct');
   page.skipConfidence();
+  assert.equal(page.document.getElementById('stat-correct').textContent, 1, label + ' skip releases header Correct');
+  assert.equal(page.document.getElementById('stat-total').textContent, 1, label + ' skip releases header Done');
   const skipHtml = page.document.getElementById('questions-container').innerHTML;
   assert.equal(st.confAnswered, 0, label + ' skip does not count as answered confidence');
   assert.equal(page.practiceSet.revealed[0], 1, label + ' skip reveals the answer');
@@ -606,6 +618,8 @@ function confidenceChecks(page, label) {
   page.paintPractice();
   page.ans(null, q.correct === 'A' ? 'B' : 'A', q.correct, 'wrong-0');
   assert.equal(/class="conf"/.test(page.document.getElementById('questions-container').innerHTML), false, label + ' no prompt after a wrong answer');
+  assert.equal(page.document.getElementById('stat-total').textContent, 1, label + ' a wrong answer shows in header Done at once');
+  assert.equal(page.document.getElementById('stat-correct').textContent, 0, label + ' a wrong answer never counts as header Correct');
 
   /* "I knew it" leaves the advance in place. */
   st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {};

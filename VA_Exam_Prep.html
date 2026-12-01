@@ -1116,13 +1116,21 @@ function submitFinalExam(force){
 // ===============================================
 // ===============================================
 
+/* Header numbers wait for the confidence choice, so a correct answer cannot be
+   read off the Done, Correct, Score or Streak figures before the reveal. Each
+   held card keeps the snapshot taken just before it was counted. */
+var statHold=[];
+function statHoldPush(k){ statHold.push({k:k,total:state.total,correct:state.correct,streak:state.streak}); }
+function statHoldClear(k){ for(var i=0;i<statHold.length;i++){ if(statHold[i].k===k){ statHold.splice(i,1); return; } } }
 function updateStats(){
   try{srsUpdateBadge();}catch(e){}
-  document.getElementById('stat-total').textContent=state.total;
-  document.getElementById('stat-correct').textContent=state.correct;
-  document.getElementById('stat-pct').textContent=state.total>0?Math.round(state.correct/state.total*100)+'%':'—';
-  document.getElementById('stat-streak').textContent=state.streak;
-  const pb=document.getElementById('progress-bar');if(pb)pb.style.width=(state.total>0?Math.min(Math.round(state.correct/state.total*100),100):0)+'%';
+  var h=statHold.length?statHold[0]:null;
+  var total=h?h.total:state.total, correct=h?h.correct:state.correct, streak=h?h.streak:state.streak;
+  document.getElementById('stat-total').textContent=total;
+  document.getElementById('stat-correct').textContent=correct;
+  document.getElementById('stat-pct').textContent=total>0?Math.round(correct/total*100)+'%':'—';
+  document.getElementById('stat-streak').textContent=streak;
+  const pb=document.getElementById('progress-bar');if(pb)pb.style.width=(total>0?Math.min(Math.round(correct/total*100),100):0)+'%';
   const weak=getWeak(),el=document.getElementById('weak-tags');if(el)el.innerHTML=weak.length?weak.map(t=>`<span class="weak-tag">${t}</span>`).join(''):'<em>No weak spots yet!</em>';
   const badge=document.getElementById('rev-badge');if(badge){const n=state.reviewHistory.length;badge.style.display=n>0?'inline':'none';badge.textContent=n>99?'99+':n;}
 }
@@ -1242,6 +1250,7 @@ function revealConf(k){
   if(c&&c.focus)try{c.focus({preventScroll:true});}catch(e){}
 }
 function renderQs(qs,label){
+  statHold=[];
   practiceSet={qs:qs,i:0,label:label||'',uid:Date.now(),orders:[],picks:[],done:[],revealed:[],confs:[],pend:[]};
   paintPractice();
   window.scrollTo({top:0,behavior:'smooth'});
@@ -1249,6 +1258,7 @@ function renderQs(qs,label){
 function ans(btn,chosen,correct,k){const q=QDB[k];if(!q)return;
   const opts=document.getElementById('o-'+k);if(!opts||opts.dataset.done)return;opts.dataset.done='1';
   const ok=chosen===correct;
+  if(ok)statHoldPush(k);
   var prevB=null;try{var _r0=srsGet(q);prevB=_r0?(_r0.b||0):null;}catch(e){}
   try{srsRecord(q,ok);}catch(e){}state.total++;if(ok){state.correct++;state.streak++;state.confAsked=(state.confAsked||0)+1;}else{state.streak=0;}
   if(!state.topicScores[q.topic])state.topicScores[q.topic]={total:0,correct:0};
@@ -1310,6 +1320,7 @@ function setConfidence(choiceRaw,idx){
   }catch(e){}
   if(!ps.revealed)ps.revealed=[];
   ps.revealed[i]=1;
+  statHoldClear(ps.uid+'-'+i);
   updateStats();save();
   /* A guess change changes the report without changing total, so the save above skips it. */
   if(choice==='guessed'||prev==='guessed')try{syncSend(true);}catch(e){}
@@ -1324,8 +1335,10 @@ function skipConfidence(idx){
   if(!ps.pend||!ps.pend[i])return;
   if(!ps.revealed)ps.revealed=[];
   ps.revealed[i]=1;
+  statHoldClear(ps.uid+'-'+i);
   ps.pend[i]=null;
   if(ps.confs)ps.confs[i]=null;
+  updateStats();save();
   try{paintPractice();}catch(e){}
 }
 
@@ -2008,7 +2021,7 @@ function practiceMisconceptions(){
   renderQs(shuffle(qs).slice(0,20),'Misconceptions');
   switchTab('practice');
 }
-function clearAll(){if(!confirm('Clear all progress and review history? This cannot be undone.'))return;state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},topicGuessed:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{},confAsked:0,confAnswered:0};initPools();save();updateStats();document.getElementById('questions-container').innerHTML='';renderReview();}
+function clearAll(){if(!confirm('Clear all progress and review history? This cannot be undone.'))return;state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},topicGuessed:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{},confAsked:0,confAnswered:0};statHold=[];initPools();save();updateStats();document.getElementById('questions-container').innerHTML='';renderReview();}
 
 function exportPDF(){
   const tf=document.getElementById('rev-topic').value,rf=document.getElementById('rev-result').value;
