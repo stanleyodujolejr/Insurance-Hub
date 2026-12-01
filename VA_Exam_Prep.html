@@ -1330,6 +1330,21 @@ function progSince(days){
   (state.reviewHistory||[]).forEach(function(r){if(r.ts&&r.ts>=cut)n++;});
   return n;
 }
+function guessedSince(days){
+  var cut=Date.now()-days*86400000,n=0;
+  (state.reviewHistory||[]).forEach(function(r){if(r.conf==='guessed'&&r.ts&&r.ts>=cut)n++;});
+  return n;
+}
+function ambiguousQs(){
+  var m=srsAll(),out=[];
+  BANK.forEach(function(q){
+    var r=m[qid(q)];if(!r)return;
+    var g=r.guessed||0,mi=r.missed||0;
+    if(g+mi>=2)out.push({q:q,g:g,m:mi});
+  });
+  out.sort(function(a,b){return (b.g+b.m)-(a.g+a.m);});
+  return out;
+}
 function progAgo(ts){
   if(!ts)return 'never';
   var d=Math.floor((Date.now()-ts)/86400000);
@@ -1359,12 +1374,13 @@ function syncPayload(c){
   try{cc=cardCounts();}catch(e){}
   var ds=progDomains().filter(function(d){return d.total>0;}).sort(function(a,b){return a.pct-b.pct;});
   var best=null; eh.forEach(function(x){if(best===null||x.pct>best)best=x.pct;});
+  var a7=progSince(7), g7=guessedSince(7), amb=ambiguousQs().length;
   return {name:c.name,state:COACH_STATE,team:teamCode(),sentAt:Date.now(),
     summary:{answered:state.total,accuracy:acc,answered7d:progSince(7),daysStudied:progDaysStudied(),
       lastStudied:progLastStudied(),mastered:sc.mastered||0,learning:sc.learning||0,struggling:sc.struggling||0,
       due:sc.due||0,mocks:eh.length,lastMock:eh.length?eh[eh.length-1].pct:null,bestMock:best,
       weakest:ds.length?ds[0].name+' ('+ds[0].pct+'%)':'',cardsMastered:cc.mastered||0,guessed:totalGuessed(),
-      examDate:planGet().date||'',daysLeft:planDaysLeft(),readiness:(readiness()||{}).score,perDay:(planPace()||{}).perDay,coach:!!coachGetKey(),track:trackLabel(),sessions7d:todaySessions7()},
+      examDate:planGet().date||'',daysLeft:planDaysLeft(),readiness:(readiness()||{}).score,perDay:(planPace()||{}).perDay,coach:!!coachGetKey(),track:trackLabel(),sessions7d:todaySessions7(),guessed7d:g7,guessedRate7d:(a7?Math.round(g7/a7*100):null),ambiguous:amb},
     result:resSummary(),
     report:progReportText()};
 }
@@ -1777,6 +1793,8 @@ function progReportText(){
   L.push('  Accuracy: '+(acc===null?'--':acc+'%')+' (all answers)');
   L.push('  Known accuracy: '+(state.total?Math.round(known/state.total*100)+'%':'--')+' (excludes guessed answers)');
   L.push('  Guessed right: '+totalGuessed()+' (right without knowing, not counted toward readiness)');
+  var _a7=progSince(7), _g7=guessedSince(7);
+  if(_a7)L.push('  Guessed this week: '+_g7+' of '+_a7+' ('+Math.round(_g7/_a7*100)+'%)');
   if(state.confAsked)L.push('  Confidence answered: '+(state.confAnswered||0)+' of '+state.confAsked+' ('+Math.round((state.confAnswered||0)/state.confAsked*100)+'%)');
   L.push('  Answered in last 7 days: '+progSince(7));
   L.push('  Days studied: '+progDaysStudied());
@@ -1822,6 +1840,12 @@ function progReportText(){
     L.push('');
     L.push('NOT PRACTICED YET');
     untouched.forEach(function(n){L.push('  - '+n);});
+  }
+  var amb=ambiguousQs().slice(0,10);
+  if(amb.length){
+    L.push('');
+    L.push('AMBIGUOUS QUESTIONS (2+ guesses or misses)');
+    amb.forEach(function(x){L.push('  '+x.g+' guessed, '+x.m+' missed  '+x.q.question.slice(0,90));});
   }
   return L.join('\n');
 }

@@ -40,6 +40,8 @@ for (const [name, html] of [['MD', mdHtml], ['VA', vaHtml]]) {
   assert.match(html, /Practice misconceptions/, name + ' misconceptions button');
   assert.match(html, /if\(picked&&!isC\)/, name + ' mock records misses only');
   assert.match(html, /Math\.min\(SRS_DAYS\[r\.b\],1\)/, name + ' guessed due within a day');
+  assert.match(html, /Guessed this week: /, name + ' weekly guess line');
+  assert.match(html, /AMBIGUOUS QUESTIONS/, name + ' ambiguous question list');
 }
 
 function boot(html, stateCode) {
@@ -625,6 +627,21 @@ function confidenceChecks(page, label) {
   fs.answers = { 0: 'Z' };
   try { page.submitFinalExam(true); } catch (e) {}
   assert.equal(page.srsGet(mockQ).b, 0, label + ' mock miss still resets the box');
+
+  /* Weekly guess rate and the ambiguous-question list. */
+  hist.length = 0;
+  const now = Date.now();
+  hist.push({ ...base, id: 'w1', conf: 'guessed', ts: now - 86400000 });
+  hist.push({ ...base, id: 'w2', conf: null, ts: now - 2 * 86400000 });
+  hist.push({ ...base, id: 'w3', conf: 'guessed', ts: now - 8 * 86400000 });
+  assert.match(page.progReportText(), /Guessed this week: 1 of 2 \(50%\)/, label + ' weekly guess rate');
+  const ambQ = page.__bank[25], cleanQ = page.__bank[26];
+  page.srsAll()[page.qid(ambQ)] = { b: 1, seen: 1, missed: 2, due: 0, guessed: 1 };
+  page.srsAll()[page.qid(cleanQ)] = { b: 1, seen: 1, missed: 0, due: 0, guessed: 1 };
+  const ambText = page.progReportText();
+  assert.match(ambText, /AMBIGUOUS QUESTIONS/, label + ' ambiguous section');
+  assert.ok(ambText.includes(ambQ.question.slice(0, 90)), label + ' ambiguous item listed');
+  assert.equal(ambText.includes(cleanQ.question.slice(0, 90)), false, label + ' single flag is not ambiguous');
 
   /* A pending prompt belongs to its own card. */
   const q2 = page.__bank[4];

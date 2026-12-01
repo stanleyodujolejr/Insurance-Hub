@@ -64,6 +64,8 @@ assert.match(gaHtml, /note.setAttribute\('role','status'\)/, 'GA note status');
 assert.match(gaHtml, /Practice misconceptions/, 'GA misconceptions button');
 assert.match(gaHtml, /if\(picked&&!isC\)/, 'GA mock records misses only');
 assert.match(gaHtml, /Math\.min\(SRS_DAYS\[r\.b\],1\)/, 'GA guessed due within a day');
+assert.match(gaHtml, /Guessed this week: /, 'GA weekly guess line');
+assert.match(gaHtml, /AMBIGUOUS QUESTIONS/, 'GA ambiguous question list');
 const mdSyncUrl = mdHtml.match(/var IHUB_SYNC_URL='([^']+)'/)[1];
 assert.equal(gaHtml.includes(mdSyncUrl), true);
 assert.match(indexHtml, /href="GA_Exam_Prep\.html"/);
@@ -517,6 +519,8 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   page.setConfidence('guessed', fctx);
   assert.equal(syncBodies.length, 1, 'GA a guess sends its own sync');
   assert.equal(JSON.parse(syncBodies[0]).summary.guessed, 1, 'GA forced sync carries the guess');
+  assert.equal(typeof JSON.parse(syncBodies[0]).summary.guessed7d, 'number', 'GA sync carries the weekly guess count');
+  assert.equal(typeof JSON.parse(syncBodies[0]).summary.ambiguous, 'number', 'GA sync carries the ambiguous count');
   assert.equal(page.srsGet(fresh).b, 0, 'GA guessed first answer returns to box 0');
   assert.equal(page.srsGet(fresh).guessed, 1, 'GA guessed first answer counted');
 
@@ -543,6 +547,20 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   fs.answers = { 0: 'Z' };
   try { page.submitFinalExam(); } catch (e) {}
   assert.equal(page.srsGet(mq).b, 0, 'GA mock miss still resets the box');
+
+  hist.length = 0;
+  const now = Date.now();
+  hist.push({ ...base, id: 'w1', conf: 'guessed', ts: now - 86400000 });
+  hist.push({ ...base, id: 'w2', conf: null, ts: now - 2 * 86400000 });
+  hist.push({ ...base, id: 'w3', conf: 'guessed', ts: now - 8 * 86400000 });
+  assert.match(page.progReportText(), /Guessed this week: 1 of 2 \(50%\)/, 'GA weekly guess rate');
+  const ambQ = page.__bank[25], cleanQ = page.__bank[26];
+  page.srsAll()[page.qid(ambQ)] = { b: 1, seen: 1, missed: 2, due: 0, guessed: 1 };
+  page.srsAll()[page.qid(cleanQ)] = { b: 1, seen: 1, missed: 0, due: 0, guessed: 1 };
+  const ambText = page.progReportText();
+  assert.match(ambText, /AMBIGUOUS QUESTIONS/, 'GA ambiguous section');
+  assert.ok(ambText.includes(ambQ.question.slice(0, 90)), 'GA ambiguous item listed');
+  assert.equal(ambText.includes(cleanQ.question.slice(0, 90)), false, 'GA single flag is not ambiguous');
 
   st.total = 40;
   st.topicScores = {}; st.topicGuessed = {};
