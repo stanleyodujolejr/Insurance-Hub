@@ -1290,8 +1290,6 @@ function setConfidence(choiceRaw,idx){
   if(prev===choice)return;
   if(!prev)state.confAnswered=(state.confAnswered||0)+1;
   ps.confs[i]=choice;
-  /* Resolved, so a later set change must not record it again as skipped. */
-  p.done=true;
   try{state.reviewHistory.forEach(function(r){if(r.id===p.id)r.conf=choice;});}catch(e){}
   if(p.ok)try{
     var q=p.q||ps.qs[i], m=srsAll(), id=qid(q), r=m[id], base=(p.prevB===null?0:p.prevB);
@@ -1371,7 +1369,7 @@ function confSkipped(p,k,pull){
         /* Remember it on the question, so a later known answer can lift it. */
         r.skips=(r.skips||0)+1;
         if(pull){
-          var base=(p.prevB===null||p.prevB===undefined)?0:p.prevB;
+          var base=p.prevB==null?0:p.prevB;
           r.b=base;
           r.due=Date.now()+Math.min(SRS_DAYS[base],1)*86400000;
           r.lastConf='skipped';
@@ -1387,7 +1385,8 @@ function confSkipped(p,k,pull){
 function confAbandon(ps){
   if(!ps||!ps.pend)return;
   for(var i=0;i<ps.pend.length;i++){
-    var p=ps.pend[i]; if(!p||p.done)continue;
+    /* A revealed card was answered or skipped already, so it is not abandoned. */
+    var p=ps.pend[i]; if(!p||(ps.revealed&&ps.revealed[i]))continue;
     ps.pend[i]=null;
     if(ps.confs)ps.confs[i]=null;
     confSkipped(p,ps.uid+'-'+i);

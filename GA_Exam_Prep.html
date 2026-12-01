@@ -1076,7 +1076,7 @@ function confSkipped(ctx,pull){
         /* Remember it on the question, so a later known answer can lift it. */
         r.skips=(r.skips||0)+1;
         if(pull){
-          var base=(ctx.prevB===null||ctx.prevB===undefined)?0:ctx.prevB;
+          var base=ctx.prevB==null?0:ctx.prevB;
           r.b=base;
           r.due=Date.now()+Math.min(SRS_DAYS[base],1)*86400000;
           r.lastConf='skipped';
