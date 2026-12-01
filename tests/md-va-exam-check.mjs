@@ -43,7 +43,10 @@ for (const [name, html] of [['MD', mdHtml], ['VA', vaHtml]]) {
   assert.match(html, /Guessed this week: /, name + ' weekly guess line');
   assert.match(html, /AMBIGUOUS QUESTIONS/, name + ' ambiguous question list');
   assert.match(html, /data-conf-change/, name + ' confidence change button');
-  assert.match(html, /if\(ok\)statHoldPush\(k\);/, name + ' header stats wait for the choice');
+  assert.match(html, /statHoldPush\(k\);/, name + ' header stats wait for every answer');
+  assert.equal(/if\(ok\)statHoldPush/.test(html), false, name + ' a wrong answer holds the header too');
+  assert.equal(html.indexOf('if(done&&picked===q.correct)'), -1, name + ' the prompt is not limited to correct answers');
+  assert.match(html, /if\(done&&!revealed\)/, name + ' every answer asks before revealing');
   assert.match(html, /statHoldClear\(ps\.uid\+'-'\+i\);/, name + ' the choice releases the header stats');
 }
 
@@ -611,15 +614,41 @@ function confidenceChecks(page, label) {
   assert.equal(page.srsGet(q).b, 1, label + ' change back to guessed undoes the advance');
   assert.equal(page.srsGet(q).guessed, 1, label + ' change back to guessed counts once');
 
-  /* A wrong answer never asks. */
-  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {};
+  /* A wrong answer asks too, and holds its marks, explanation and header. */
+  const qNext = page.__bank[1];
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.confAsked = 0; st.confAnswered = 0;
   hist.length = 0;
-  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'wrong', orders: [], picks: [], done: [], confs: [], pend: [] };
+  page.srsAll()[id] = { b: 2, seen: 2, missed: 0, due: 0 };
+  page.practiceSet = { qs: [q, qNext], i: 0, label: '', uid: 'wrong', orders: [], picks: [], done: [], revealed: [], confs: [], pend: [] };
   page.paintPractice();
-  page.ans(null, q.correct === 'A' ? 'B' : 'A', q.correct, 'wrong-0');
-  assert.equal(/class="conf"/.test(page.document.getElementById('questions-container').innerHTML), false, label + ' no prompt after a wrong answer');
-  assert.equal(page.document.getElementById('stat-total').textContent, 1, label + ' a wrong answer shows in header Done at once');
-  assert.equal(page.document.getElementById('stat-correct').textContent, 0, label + ' a wrong answer never counts as header Correct');
+  const wrongPick = q.correct === 'A' ? 'B' : 'A';
+  page.ans(null, wrongPick, q.correct, 'wrong-0');
+  const wrongHtml = page.document.getElementById('questions-container').innerHTML;
+  assert.match(wrongHtml, /Did you know it, or did you guess\?/, label + ' prompt after a wrong answer');
+  assert.match(wrongHtml, /data-conf-skip/, label + ' skip after a wrong answer');
+  assert.equal(/class="opt correct"|reveal-correct|class="opt wrong"/.test(wrongHtml), false, label + ' wrong answer keeps its option marks hidden');
+  assert.ok(wrongHtml.includes('id="ext-wrong-0"></div>'), label + ' wrong answer withholds the explanation');
+  assert.ok(/id="prac-next"[^>]*disabled/.test(wrongHtml), label + ' next waits for the choice after a wrong answer');
+  assert.equal(page.document.getElementById('stat-total').textContent, 0, label + ' header Done waits on a wrong answer');
+  assert.equal(page.document.getElementById('stat-correct').textContent, 0, label + ' header Correct stays put');
+  assert.equal(page.document.getElementById('stat-streak').textContent, 0, label + ' header Streak stays put');
+  assert.equal(st.confAsked, 1, label + ' a wrong answer asks for confidence');
+  assert.equal(page.srsGet(q).b, 0, label + ' the miss resets the box at once');
+  page.setConfidence('guessed');
+  assert.equal(page.document.getElementById('stat-total').textContent, 1, label + ' the choice releases header Done after a wrong answer');
+  assert.equal(st.confAnswered, 1, label + ' the wrong-answer choice counts as answered');
+  assert.equal(st.topicGuessed[q.topic], undefined, label + ' a guessed miss is not subtracted twice from known answers');
+  assert.equal(hist[0].conf, 'guessed', label + ' the missed entry is marked guessed');
+  const wrongPost = page.document.getElementById('questions-container').innerHTML;
+  assert.match(wrongPost, /class="opt[^"]*wrong"/, label + ' the pick is marked after the choice');
+  assert.ok(/id="ext-wrong-0">[^<]/.test(wrongPost), label + ' the explanation appears after the choice');
+  assert.match(wrongPost, /Marked guessed/, label + ' the note replaces the prompt');
+  assert.equal(/id="prac-next"[^>]*disabled/.test(wrongPost), false, label + ' next opens after the choice');
+  page.setConfidence('knew');
+  assert.equal(page.srsGet(q).b, 0, label + ' a wrong answer keeps its miss when marked known');
+  assert.equal(st.topicGuessed[q.topic], undefined, label + ' marking a miss known adds no guess');
+  assert.equal(hist[0].conf, 'knew', label + ' the change updates the missed entry');
+  assert.match(page.document.getElementById('questions-container').innerHTML, /Marked as known, but it stays on your review list/, label + ' the miss note is honest');
 
   /* "I knew it" leaves the advance in place. */
   st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {};

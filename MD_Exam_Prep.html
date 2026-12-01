@@ -1158,13 +1158,6 @@ function generateQuestions(){
   renderQs(qs,state.mode==='topic'?state.selectedTopic:null);save();
 }
 var practiceSet=null;
-function practiceNote(chosen){
-  if(!practiceSet)return;
-  practiceSet.picks[practiceSet.i]=chosen;
-  practiceSet.done[practiceSet.i]=1;
-  var n=document.getElementById('prac-next');
-  if(n && practiceSet.i<practiceSet.qs.length-1) n.disabled=false;
-}
 function paintPractice(){
   var con=document.getElementById('questions-container');
   var ps=practiceSet;
@@ -1177,7 +1170,7 @@ function paintPractice(){
   var picked=ps.picks[ps.i];
   var done=!!ps.done[ps.i];
   var revealed=!!(ps.revealed&&ps.revealed[ps.i]);
-  var show=done&&(revealed||picked!==q.correct);
+  var show=done&&revealed;
   var last=ps.i>=ps.qs.length-1;
   var tag='';
   try{var _r=srsGet(q); if(_r&&_r.missed>0) tag=' <span class="srs-tag">missed '+_r.missed+'\u00D7</span>';}catch(e){}
@@ -1198,13 +1191,14 @@ function paintPractice(){
   });
   html+='</div>';
   var confChoice=(ps.confs&&ps.confs[ps.i])||null;
+  var confOk=picked===q.correct;
   var confHtml='';
-  if(done&&picked===q.correct){
-    if(!revealed){
-      confHtml='<div class="conf" id="conf-'+k+'" role="group" aria-label="Did you know this answer or guess?" tabindex="-1"><div class="conf-q">Did you know it, or did you guess?</div><div class="conf-btns"><button type="button" class="conf-btn" data-conf="knew">I knew it</button><button type="button" class="conf-btn ghost" data-conf="guessed">I guessed</button><button type="button" class="conf-btn ghost" data-conf-skip="1">Skip</button></div><div class="conf-hint">Answer and explanation stay hidden until you choose. A guess does not move this question up the review schedule.</div></div>';
-    }else if(confChoice){
-      confHtml='<div class="conf-done '+(confChoice==='guessed'?'conf-guessed':'conf-knew')+'" role="status" tabindex="-1">'+(confChoice==='guessed'?'Marked guessed. It comes back on its current step, not one higher.':'Marked as known.')+' <button type="button" class="conf-change" data-conf-change="1">Change</button></div>';
-    }
+  if(done&&!revealed){
+    var confHint=confOk?'Answer and explanation stay hidden until you choose. A guess does not move this question up the review schedule.':'Answer and explanation stay hidden until you choose. A guess is recorded in your report.';
+    confHtml='<div class="conf" id="conf-'+k+'" role="group" aria-label="Did you know this answer or guess?" tabindex="-1"><div class="conf-q">Did you know it, or did you guess?</div><div class="conf-btns"><button type="button" class="conf-btn" data-conf="knew">I knew it</button><button type="button" class="conf-btn ghost" data-conf="guessed">I guessed</button><button type="button" class="conf-btn ghost" data-conf-skip="1">Skip</button></div><div class="conf-hint">'+confHint+'</div></div>';
+  }else if(done&&confChoice){
+    var confNote=confChoice==='guessed'?(confOk?'Marked guessed. It comes back on its current step, not one higher.':'Marked guessed.'):(confOk?'Marked as known.':'Marked as known, but it stays on your review list.');
+    confHtml='<div class="conf-done '+(confChoice==='guessed'?'conf-guessed':'conf-knew')+'" role="status" tabindex="-1">'+confNote+' <button type="button" class="conf-change" data-conf-change="1">Change</button></div>';
   }
   html+=confHtml;
   html+='<div class="explanation" id="ex-'+k+'" style="display:'+(show?'block':'none')+'"><div class="expl-label">Why this is the answer</div><div id="ext-'+k+'">'+(show?fEscape(q.explanation):'')+'</div></div>';
@@ -1257,33 +1251,34 @@ function renderQs(qs,label){
 function ans(btn,chosen,correct,k){const q=QDB[k];if(!q)return;
   const opts=document.getElementById('o-'+k);if(!opts||opts.dataset.done)return;opts.dataset.done='1';
   const ok=chosen===correct;
-  if(ok)statHoldPush(k);
+  statHoldPush(k);
   var prevB=null;try{var _r0=srsGet(q);prevB=_r0?(_r0.b||0):null;}catch(e){}
-  try{srsRecord(q,ok);}catch(e){}state.total++;if(ok){state.correct++;state.streak++;state.confAsked=(state.confAsked||0)+1;}else{state.streak=0;}
+  try{srsRecord(q,ok);}catch(e){}state.total++;state.confAsked=(state.confAsked||0)+1;if(ok){state.correct++;state.streak++;}else{state.streak=0;}
   if(!state.topicScores[q.topic])state.topicScores[q.topic]={total:0,correct:0};
   state.topicScores[q.topic].total++;if(ok)state.topicScores[q.topic].correct++;
   var entry={id:Date.now()+Math.random(),topic:q.topic,question:q.question,options:q.options,correct:q.correct,explanation:q.explanation,userAnswer:chosen,isCorrect:ok,conf:null,ts:Date.now()};
   state.reviewHistory.push(entry);
-  opts.querySelectorAll('.opt').forEach(o=>{const l=o.dataset.l;if(ok){if(l===chosen)o.classList.add('picked');}else{if(l===correct)o.classList.add('reveal-correct');else if(l===chosen)o.classList.add('wrong');}o.style.cursor='default';o.disabled=true;});
+  opts.querySelectorAll('.opt').forEach(o=>{if(o.dataset.l===chosen)o.classList.add('picked');o.style.cursor='default';o.disabled=true;});
   if(practiceSet){
     if(!practiceSet.confs)practiceSet.confs=[];
     if(!practiceSet.pend)practiceSet.pend=[];
     if(!practiceSet.revealed)practiceSet.revealed=[];
     practiceSet.confs[practiceSet.i]=null;
-    practiceSet.pend[practiceSet.i]=ok?{id:entry.id,prevB:prevB,q:q}:null;
+    practiceSet.pend[practiceSet.i]={id:entry.id,prevB:prevB,q:q,ok:ok};
     practiceSet.picks[practiceSet.i]=chosen;
     practiceSet.done[practiceSet.i]=1;
-    practiceSet.revealed[practiceSet.i]=ok?0:1;
+    practiceSet.revealed[practiceSet.i]=0;
     try{paintPractice();}catch(e){}
   }
   const ex=document.getElementById('ex-'+k);if(ex&&typeof coachAddAskButton==='function')try{coachAddAskButton(ex,q);}catch(_){}
-  updateStats();save();if(!ok)try{practiceNote(chosen);}catch(e){}
-  if(ok)setTimeout(function(){revealConf(k);},80);
+  updateStats();save();
+  setTimeout(function(){revealConf(k);},80);
 }
 
-/* Confidence on a correct answer. The answer is recorded as knowledge first, so
-   skipping the prompt leaves it advanced. Choosing "guessed" undoes that one
-   advance, counts the guess against its topic, and repaints the card. */
+/* Confidence on any answer. A correct answer is recorded as knowledge first, so
+   skipping the prompt leaves it advanced; choosing "guessed" undoes that one
+   advance. A wrong answer is already recorded as a miss, so its choice records
+   the confidence without touching the review schedule. */
 function setConfidence(choiceRaw,idx){
   var ps=practiceSet; if(!ps)return;
   var i=(typeof idx==='number')?idx:ps.i;
@@ -1295,7 +1290,7 @@ function setConfidence(choiceRaw,idx){
   if(!prev)state.confAnswered=(state.confAnswered||0)+1;
   ps.confs[i]=choice;
   try{state.reviewHistory.forEach(function(r){if(r.id===p.id)r.conf=choice;});}catch(e){}
-  try{
+  if(p.ok)try{
     var q=p.q||ps.qs[i], m=srsAll(), id=qid(q), r=m[id], base=(p.prevB===null?0:p.prevB);
     if(r){
       if(prev==='guessed'){

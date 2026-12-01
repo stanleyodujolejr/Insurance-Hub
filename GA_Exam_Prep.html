@@ -981,26 +981,32 @@ function renderQs(qs,label){
 function ans(btn,chosen,correct,k){const q=QDB[k];if(!q)return;
   const opts=document.getElementById('o-'+k);if(!opts||opts.dataset.done)return;opts.dataset.done='1';
   const ok=chosen===correct;
-  if(ok)statHoldPush(k);
+  statHoldPush(k);
   var prevB=null;try{var _r0=srsGet(q);prevB=_r0?(_r0.b||0):null;}catch(e){}
-  try{srsRecord(q,ok);}catch(e){}state.total++;if(ok){state.correct++;state.streak++;state.confAsked=(state.confAsked||0)+1;}else{state.streak=0;}
+  try{srsRecord(q,ok);}catch(e){}state.total++;state.confAsked=(state.confAsked||0)+1;if(ok){state.correct++;state.streak++;}else{state.streak=0;}
   if(!state.topicScores[q.topic])state.topicScores[q.topic]={total:0,correct:0};
   state.topicScores[q.topic].total++;if(ok)state.topicScores[q.topic].correct++;
   var entry={id:Date.now()+Math.random(),topic:q.topic,question:q.question,options:q.options,correct:q.correct,explanation:q.explanation,userAnswer:chosen,isCorrect:ok,conf:null,ts:Date.now()};
   state.reviewHistory.push(entry);
-  opts.querySelectorAll('.opt').forEach(o=>{const l=o.dataset.l;if(ok){if(l===chosen)o.classList.add('picked');}else{if(l===correct)o.classList.add('reveal-correct');else if(l===chosen)o.classList.add('wrong');}o.style.cursor='default';o.disabled=true;});
-  const ex=document.getElementById('ex-'+k),ext=document.getElementById('ext-'+k);if(ex&&ext){if(!ok){ext.textContent=q.explanation;ex.style.display='block';}if(ok&&typeof askConfidence==='function')try{askConfidence(q,k,entry.id,prevB,chosen);}catch(_){}if(typeof coachAddAskButton==='function')try{coachAddAskButton(ex,q);}catch(_){}}
+  opts.querySelectorAll('.opt').forEach(o=>{if(o.dataset.l===chosen)o.classList.add('picked');o.style.cursor='default';o.disabled=true;});
+  const ex=document.getElementById('ex-'+k);
+  var _asked=false;
+  if(typeof askConfidence==='function')try{_asked=askConfidence(q,k,entry.id,prevB,chosen)===true;}catch(_){}
+  /* If the prompt cannot be placed, reveal rather than leave the card stuck. */
+  if(!_asked)revealAnswered({k:k,q:q,picked:chosen});
+  if(ex&&typeof coachAddAskButton==='function')try{coachAddAskButton(ex,q);}catch(_){}
   updateStats();save();
 }
 
-/* Confidence on a correct answer. The answer is recorded as knowledge first, so
-   skipping the prompt leaves it advanced. Choosing "guessed" undoes that one
-   advance, counts the guess against its topic, and replaces the prompt. */
+/* Confidence on any answer. A correct answer is recorded as knowledge first, so
+   skipping the prompt leaves it advanced; choosing "guessed" undoes that one
+   advance. A wrong answer is already recorded as a miss, so its choice records
+   the confidence without touching the review schedule. */
 function motionPref(){try{return (window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)?'auto':'smooth';}catch(e){return 'smooth';}}
 function askConfidence(q,k,entryId,prevB,picked){
   var opts=document.getElementById('o-'+k), host=opts&&opts.parentNode;
-  if(!host||!host.insertBefore||document.getElementById('conf-'+k))return;
-  var ctx={q:q,prevB:prevB,id:entryId,k:k,done:false,picked:picked};
+  if(!host||!host.insertBefore||document.getElementById('conf-'+k))return false;
+  var ctx={q:q,prevB:prevB,id:entryId,k:k,done:false,picked:picked,ok:picked===q.correct};
   var box=document.createElement('div');
   box.className='conf'; box.id='conf-'+k; box.setAttribute('role','group'); box.setAttribute('aria-label','Did you know this answer or guess?'); box.tabIndex=-1;
   var head=document.createElement('div');
@@ -1021,11 +1027,12 @@ function askConfidence(q,k,entryId,prevB,picked){
   row.appendChild(skip);
   var hint=document.createElement('div');
   hint.className='conf-hint';
-  hint.textContent='Answer and explanation stay hidden until you choose. A guess does not move this question up the review schedule.';
+  hint.textContent=ctx.ok?'Answer and explanation stay hidden until you choose. A guess does not move this question up the review schedule.':'Answer and explanation stay hidden until you choose. A guess is recorded in your report.';
   box.appendChild(head); box.appendChild(row); box.appendChild(hint);
   host.insertBefore(box,opts.nextSibling||null);
   if(typeof box.scrollIntoView==='function'){try{box.scrollIntoView({block:'center',behavior:motionPref()});}catch(e){}}
   try{box.focus({preventScroll:true});}catch(e){}
+  return true;
 }
 function revealAnswered(ctx){
   statHoldClear(ctx.k);
@@ -1047,7 +1054,7 @@ function makeConfNote(conf,ctx){
   note.id='conf-note-'+ctx.k;
   note.className='conf-done '+(conf==='guessed'?'conf-guessed':'conf-knew');
   note.setAttribute('role','status'); note.tabIndex=-1;
-  note.textContent=conf==='guessed'?'Marked guessed. It comes back on its current step, not one higher.':'Marked as known.';
+  note.textContent=conf==='guessed'?(ctx.ok?'Marked guessed. It comes back on its current step, not one higher.':'Marked guessed.'):(ctx.ok?'Marked as known.':'Marked as known, but it stays on your review list.');
   var ch=document.createElement('button');
   ch.type='button'; ch.className='conf-change'; ch.textContent='Change';
   ch.addEventListener('click',function(){ctx.done=false;setConfidence(conf==='guessed'?'knew':'guessed',ctx);});
@@ -1058,12 +1065,13 @@ function setConfidence(choice,ctx){
   if(!ctx)return;
   var conf=(choice==='guessed')?'guessed':'knew';
   var prev=ctx.choice||null;
+  var ok=ctx.ok===true;
   if(prev===conf)return;
   if(!prev)state.confAnswered=(state.confAnswered||0)+1;
   ctx.choice=conf;
   ctx.done=true;
   try{state.reviewHistory.forEach(function(r){if(r.id===ctx.id)r.conf=conf;});}catch(e){}
-  try{
+  if(ok)try{
     var m=srsAll(), id=qid(ctx.q), r=m[id], base=(ctx.prevB===null?0:ctx.prevB);
     if(r){
       if(prev==='guessed'){

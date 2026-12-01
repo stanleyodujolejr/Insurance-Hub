@@ -45,7 +45,10 @@ assert.match(gaHtml, /Your name and your progress report are sent/);
 assert.match(gaHtml, /Team sending isn\\'t switched on yet/);
 assert.match(gaHtml, /Did you know it, or did you guess\?/);
 assert.match(gaHtml, /function askConfidence\(/);
-assert.match(gaHtml, /if\(ok&&typeof askConfidence==='function'\)/);
+assert.equal(/if\(ok&&typeof askConfidence/.test(gaHtml), false, 'GA asks on every answer');
+assert.match(gaHtml, /_asked=askConfidence\(q,k,entry\.id,prevB,chosen\)===true/, 'GA always asks for confidence');
+assert.match(gaHtml, /ok:picked===q\.correct/, 'GA prompt knows whether the answer was right');
+assert.equal(/if\(!ok\)\{ext\.textContent/.test(gaHtml), false, 'GA wrong answers wait for the prompt');
 assert.match(gaHtml, /function setConfidence\(/);
 assert.match(gaHtml, /if\(guessed\)\{ r\.guessed/);
 assert.match(gaHtml, /topicGuessed/);
@@ -67,10 +70,12 @@ assert.match(gaHtml, /Math\.min\(SRS_DAYS\[[a-z.]+\],1\)/, 'GA guessed due withi
 assert.match(gaHtml, /Guessed this week: /, 'GA weekly guess line');
 assert.match(gaHtml, /AMBIGUOUS QUESTIONS/, 'GA ambiguous question list');
 assert.match(gaHtml, /conf-change/, 'GA confidence change button');
-assert.match(gaHtml, /if\(ok\)statHoldPush\(k\);/, 'GA header stats wait for the choice');
+assert.match(gaHtml, /statHoldPush\(k\);/, 'GA header stats wait for every answer');
+assert.equal(/if\(ok\)statHoldPush/.test(gaHtml), false, 'GA a wrong answer holds the header too');
 assert.match(gaHtml, /statHoldClear\(ctx\.k\);/, 'GA reveal releases the header stats');
 assert.match(gaHtml, /Answer and explanation stay hidden until you choose/, 'GA prompt hides the reveal');
-assert.match(gaHtml, /if\(!ok\)\{ext\.textContent=q\.explanation/, 'GA a correct answer withholds the explanation');
+assert.equal(/if\(!ok\)\{ext\.textContent=q\.explanation/.test(gaHtml), false, 'GA wrong answers now wait for the prompt');
+assert.match(gaHtml, /if\(!_asked\)revealAnswered/, 'GA reveals if the prompt cannot be placed');
 assert.match(gaHtml, /askConfidence\(q,k,entry\.id,prevB,chosen\)/, 'GA prompt gets the chosen letter');
 assert.match(gaHtml, /function revealAnswered\(/, 'GA reveal helper');
 assert.match(gaHtml, /function skipConfidence\(/, 'GA skip helper');
@@ -97,7 +102,7 @@ function boot(search) {
       addEventListener() {}, appendChild(c) { return c; }, removeChild() {},
       setAttribute() {}, getAttribute() { return ''; }, focus() {},
       querySelector() { return el(); }, querySelectorAll() { return []; },
-      parentNode: { removeChild() {} }
+      parentNode: { removeChild() {}, insertBefore(c) { return c; } }
     };
   }
   const store = {};
@@ -484,7 +489,7 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   hist.push({ ...base, id: 'g1', question: 'guess undo', userAnswer: 'A', isCorrect: true, conf: null });
   st.topicGuessed = {};
   page.srsAll()[id] = { b: 2, seen: 2, missed: 0, due: 0 };
-  const ctx = { q: q, prevB: 1, id: 'g1', k: 'zz', done: false };
+  const ctx = { q: q, prevB: 1, id: 'g1', k: 'zz', done: false, ok: true };
   page.setConfidence('guessed', ctx);
   assert.equal(page.srsGet(q).b, 1, 'GA guessed undoes the advance');
   assert.equal(hist[0].conf, 'guessed', 'GA review entry marked guessed');
@@ -494,7 +499,7 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
 
   st.topicGuessed = {};
   page.srsAll()[id] = { b: 2, seen: 2, missed: 0, due: 0 };
-  const cctx = { q: q, prevB: 1, id: 'c1', k: 'cz', done: false };
+  const cctx = { q: q, prevB: 1, id: 'c1', k: 'cz', done: false, ok: true };
   page.setConfidence('guessed', cctx);
   assert.equal(page.srsGet(q).b, 1, 'GA change starts from the guess');
   page.setConfidence('knew', cctx);
@@ -532,7 +537,7 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   hist.push({ ...base, id: 'k1', question: 'knew one', userAnswer: 'A', isCorrect: true, conf: null });
   st.topicGuessed = {};
   page.srsAll()[id] = { b: 1, seen: 1, missed: 0, due: 0 };
-  const kctx = { q: q, prevB: 1, id: 'k1', k: 'kz', done: false };
+  const kctx = { q: q, prevB: 1, id: 'k1', k: 'kz', done: false, ok: true };
   st.confAsked = 1;
   st.confAnswered = 0;
   page.setConfidence('knew', kctx);
@@ -544,7 +549,7 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
 
   const high = page.__bank[20];
   page.srsAll()[page.qid(high)] = { b: 4, seen: 4, missed: 0, due: 0 };
-  page.setConfidence('guessed', { q: high, prevB: 4, id: 'h4', k: 'hz', done: false });
+  page.setConfidence('guessed', { q: high, prevB: 4, id: 'h4', k: 'hz', done: false, ok: true });
   const hr = page.srsGet(high);
   assert.equal(hr.b, 4, 'GA guessed high box is kept');
   assert.equal(hr.lastConf, 'guessed', 'GA last confidence is stored');
@@ -554,7 +559,7 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   const fresh = page.__bank[3];
   delete page.srsAll()[page.qid(fresh)];
   page.srsRecord(fresh, true);
-  const fctx = { q: fresh, prevB: null, id: 'f1', k: 'fz', done: false };
+  const fctx = { q: fresh, prevB: null, id: 'f1', k: 'fz', done: false, ok: true };
   page.GA_SYNC_LIVE = true;
   const syncBodies = [];
   page.fetch = function (url, opts) { syncBodies.push(opts && opts.body); return { then: function () { return this; }, catch: function () { return this; } }; };
@@ -618,16 +623,60 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   st.total = 0; st.correct = 0; st.streak = 0;
   st.topicScores = {}; st.topicGuessed = {};
   page.__qdb['hold-0'] = holdQ;
+  const realAskHold = page.askConfidence;
+  page.askConfidence = function () { return true; };
   page.ans(null, holdQ.correct, holdQ.correct, 'hold-0');
   assert.equal(page.document.getElementById('stat-correct').textContent, 0, 'GA header Correct waits for the choice');
   assert.equal(page.document.getElementById('stat-total').textContent, 0, 'GA header Done waits for the choice');
   assert.equal(page.document.getElementById('stat-pct').textContent, '\u2014', 'GA header Score waits for the choice');
   assert.equal(page.document.getElementById('stat-streak').textContent, 0, 'GA header Streak waits for the choice');
   page.skipConfidence({ k: 'hold-0', q: holdQ, picked: holdQ.correct });
+  page.askConfidence = realAskHold;
   assert.equal(page.document.getElementById('stat-correct').textContent, 1, 'GA skip releases header Correct');
   assert.equal(page.document.getElementById('stat-total').textContent, 1, 'GA skip releases header Done');
   assert.equal(page.document.getElementById('stat-pct').textContent, '100%', 'GA skip releases header Score');
   assert.equal(page.document.getElementById('stat-streak').textContent, 1, 'GA skip releases header Streak');
+
+  /* A wrong answer asks too, holds the header, and releases on Skip. */
+  const wrongQ = page.__bank[6];
+  st.total = 0; st.correct = 0; st.streak = 0;
+  st.topicScores = {}; st.topicGuessed = {}; st.confAsked = 0; st.confAnswered = 0;
+  hist.length = 0;
+  const realAsk = page.askConfidence;
+  const asked = [];
+  page.askConfidence = function (q, k, id, prevB, picked) { asked.push({ q: q, k: k, picked: picked }); return true; };
+  page.srsAll()[page.qid(wrongQ)] = { b: 2, seen: 2, missed: 0, due: 0 };
+  page.__qdb['wrong-0'] = wrongQ;
+  const badPick = wrongQ.correct === 'A' ? 'B' : 'A';
+  page.ans(null, badPick, wrongQ.correct, 'wrong-0');
+  assert.equal(asked.length, 1, 'GA a wrong answer asks for confidence');
+  assert.equal(asked[0].picked, badPick, 'GA the prompt gets the wrong pick');
+  assert.equal(st.confAsked, 1, 'GA a wrong answer counts as asked');
+  assert.equal(page.srsGet(wrongQ).b, 0, 'GA the miss resets the box at once');
+  assert.equal(page.document.getElementById('stat-total').textContent, 0, 'GA header Done waits on a wrong answer');
+  assert.equal(page.document.getElementById('stat-correct').textContent, 0, 'GA header Correct stays put');
+  assert.equal(page.document.getElementById('stat-streak').textContent, 0, 'GA header Streak stays put');
+  page.skipConfidence({ k: 'wrong-0', q: wrongQ, picked: badPick });
+  assert.equal(page.document.getElementById('stat-total').textContent, 1, 'GA skip releases header Done after a wrong answer');
+  assert.equal(page.document.getElementById('stat-correct').textContent, 0, 'GA a wrong answer never counts as Correct');
+
+  /* Choosing guessed on a miss records the confidence without a second penalty. */
+  page.srsAll()[page.qid(wrongQ)] = { b: 0, seen: 1, missed: 1, due: 0 };
+  st.topicGuessed = {};
+  hist.length = 0;
+  page.__qdb['wrong-1'] = wrongQ;
+  page.ans(null, badPick, wrongQ.correct, 'wrong-1');
+  const missEntry = hist[hist.length - 1];
+  page.setConfidence('guessed', { q: wrongQ, prevB: 2, id: missEntry.id, k: 'wrong-1', done: false, picked: badPick, ok: false });
+  assert.equal(page.srsGet(wrongQ).b, 0, 'GA a guessed miss keeps the box');
+  assert.equal(page.srsGet(wrongQ).guessed, undefined, 'GA a guessed miss is not a right guess');
+  assert.equal(st.topicGuessed[wrongQ.topic], undefined, 'GA a guessed miss is not subtracted from known answers');
+  assert.equal(missEntry.conf, 'guessed', 'GA the missed entry is marked guessed');
+  assert.equal(st.confAnswered, 1, 'GA the wrong-answer choice counts as answered');
+  page.setConfidence('knew', { q: wrongQ, prevB: 2, id: missEntry.id, k: 'wrong-1', done: true, picked: badPick, ok: false });
+  assert.equal(page.srsGet(wrongQ).b, 0, 'GA marking a miss known keeps the miss');
+  assert.equal(missEntry.conf, 'knew', 'GA the change updates the missed entry');
+  page.askConfidence = realAsk;
 
   const persisted = Object.keys(page.__store).map(function (k) {
     try { return JSON.parse(page.__store[k]); } catch (e) { return null; }
