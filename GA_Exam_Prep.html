@@ -1026,6 +1026,8 @@ function askConfidence(q,k,entryId,prevB,picked){
   mk('I guessed','guessed',true);
   var skip=document.createElement('button');
   skip.type='button'; skip.className='conf-btn ghost'; skip.textContent='Skip';
+  /* Same hook the MD and VA prompt markup carries, so one selector finds it. */
+  skip.setAttribute('data-conf-skip','1');
   skip.addEventListener('click',function(){skipConfidence(ctx);});
   row.appendChild(skip);
   var hint=document.createElement('div');

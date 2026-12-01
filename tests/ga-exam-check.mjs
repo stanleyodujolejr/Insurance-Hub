@@ -74,6 +74,7 @@ assert.match(gaHtml, /statHoldPush\(k\);/, 'GA header stats wait for every answe
 assert.equal(/if\(ok\)statHoldPush/.test(gaHtml), false, 'GA a wrong answer holds the header too');
 assert.match(gaHtml, /statHoldClear\(ctx\.k\);/, 'GA reveal releases the header stats');
 assert.match(gaHtml, /function confSkipped/, 'GA skip recorder');
+assert.match(gaHtml, /skip\.setAttribute\('data-conf-skip','1'\)/, 'GA skip button carries the shared selector');
 assert.match(gaHtml, /function confAbandonAll/, 'GA abandoned prompts resolved');
 assert.match(gaHtml, /Q'\+\(prior\+i\+1\)/, 'GA question numbers do not repeat across sets');
 assert.match(gaHtml, /Skipped the prompt: /, 'GA report skip line');
