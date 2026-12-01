@@ -701,8 +701,20 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   assert.equal(st.confSkipped, 1, 'GA an abandoned prompt is counted as skipped');
   assert.equal(ghostEntry.conf, 'skipped', 'GA an abandoned entry is marked skipped');
   assert.equal(st.topicSkipped[wrongQ.topic], 1, 'GA an abandoned known answer stops counting as known');
+  assert.equal(page.srsGet(wrongQ).skips, 1, 'GA the abandoned skip is remembered on the question');
   assert.equal(page.document.getElementById('stat-correct').textContent, 1, 'GA abandoning releases the header');
   page.askConfidence = realAsk;
+
+  /* A skipped question stops penalising the student once it is answered and marked known. */
+  st.total = 0; st.correct = 0; st.streak = 0;
+  st.topicScores = { [wrongQ.topic]: { total: 1, correct: 1 } };
+  st.topicGuessed = {}; st.topicSkipped = { [wrongQ.topic]: 2 }; st.confAsked = 0; st.confAnswered = 0; st.confSkipped = 0;
+  hist.length = 0;
+  page.srsAll()[page.qid(wrongQ)] = { b: 2, seen: 3, missed: 0, due: 0, lastConf: 'knew', skips: 2 };
+  page.setConfidence('knew', { q: wrongQ, prevB: 2, id: 'kdec', k: 'kdec', done: false, ok: true, picked: wrongQ.correct });
+  assert.equal(st.topicSkipped[wrongQ.topic], 0, 'GA old skips stop counting when the question is known');
+  assert.equal(page.srsGet(wrongQ).skips, 0, 'GA the skip record is cleared');
+  assert.equal(page.knownCorrect(wrongQ.topic), 1, 'GA a known answer lifts the skip penalty');
 
   /* Calibration pairs a stated confidence with the next attempt on that question. */
   hist.length = 0;

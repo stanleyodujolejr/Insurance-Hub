@@ -1064,6 +1064,8 @@ function confSkipped(ctx){
     if(!state.topicSkipped)state.topicSkipped={};
     var tp=(ctx.q&&ctx.q.topic)||'';
     state.topicSkipped[tp]=(state.topicSkipped[tp]||0)+1;
+    /* Remember it on the question, so a later known answer can lift it. */
+    try{var m=srsAll(),id=ctx.q?qid(ctx.q):null,r=id?m[id]:null;if(r){r.skips=(r.skips||0)+1;m[id]=r;}}catch(e){}
   }
 }
 /* Prompts that outlive their set are resolved as skipped. With the cards stacked,
@@ -1124,6 +1126,12 @@ function setConfidence(choice,ctx){
         if(!prev&&r.lastConf==='guessed'){
           if(state.topicGuessed&&state.topicGuessed[ctx.q.topic])state.topicGuessed[ctx.q.topic]=Math.max(0,state.topicGuessed[ctx.q.topic]-1);
           r.guessed=Math.max(0,(r.guessed||0)-1);
+        }
+        /* The same for skips: answering it and marking it known lifts every skip
+           this question was carrying. */
+        if(!prev&&r.skips){
+          if(state.topicSkipped&&state.topicSkipped[ctx.q.topic])state.topicSkipped[ctx.q.topic]=Math.max(0,state.topicSkipped[ctx.q.topic]-r.skips);
+          r.skips=0;
         }
         r.due=Date.now()+SRS_DAYS[r.b]*86400000;
         r.lastConf='knew';

@@ -603,6 +603,7 @@ function confidenceChecks(page, label) {
   assert.equal(hist[0].conf, 'skipped', label + ' skip marks the review entry');
   assert.equal(st.confSkipped, 1, label + ' skip is counted');
   assert.equal(st.topicSkipped[q.topic], 1, label + ' a skipped correct answer is not knowledge');
+  assert.equal(page.srsGet(q).skips, 1, label + ' the skip is remembered on the question');
   assert.equal(page.knownCorrect(q.topic), 0, label + ' known answers exclude the skip');
   assert.match(page.progReportText(), /Skipped the prompt: 1/, label + ' report shows the skip');
 
@@ -632,6 +633,20 @@ function confidenceChecks(page, label) {
   assert.equal(st.topicGuessed[q.topic], 0, label + ' an old guess stops counting when the question is known');
   assert.equal(page.srsGet(q).lastConf, 'knew', label + ' the old guess classification is replaced');
   assert.equal(page.knownCorrect(q.topic), 1, label + ' the known answer counts again');
+
+  /* A skipped question stops penalising the student once it is answered and marked known. */
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.topicSkipped = {}; st.confAsked = 0; st.confAnswered = 0; st.confSkipped = 0;
+  hist.length = 0;
+  page.srsAll()[id] = { b: 2, seen: 3, missed: 0, due: 0, lastConf: 'knew', skips: 2 };
+  st.topicSkipped[q.topic] = 2;
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'skp', orders: [], picks: [], done: [], revealed: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'skp-0');
+  page.setConfidence('knew');
+  assert.equal(st.topicSkipped[q.topic], 0, label + ' old skips stop counting when the question is known');
+  assert.equal(page.srsGet(q).skips, 0, label + ' the skip record is cleared');
+  assert.equal(page.knownCorrect(q.topic), 1, label + ' a known answer lifts the skip penalty');
+  assert.equal(page.srsGet(q).lastConf, 'knew', label + ' the known answer still stores its confidence');
 
   /* Calibration pairs a stated confidence with the next attempt on that question. */
   hist.length = 0;
