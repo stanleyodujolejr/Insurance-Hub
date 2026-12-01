@@ -979,8 +979,8 @@ function ans(btn,chosen,correct,k){const q=QDB[k];if(!q)return;
   state.topicScores[q.topic].total++;if(ok)state.topicScores[q.topic].correct++;
   var entry={id:Date.now()+Math.random(),topic:q.topic,question:q.question,options:q.options,correct:q.correct,explanation:q.explanation,userAnswer:chosen,isCorrect:ok,conf:null,ts:Date.now()};
   state.reviewHistory.push(entry);
-  opts.querySelectorAll('.opt').forEach(o=>{const l=o.dataset.l;if(l===correct)o.classList.add(ok&&l===chosen?'correct':'reveal-correct');else if(l===chosen&&!ok)o.classList.add('wrong');o.style.cursor='default';o.disabled=true;});
-  const ex=document.getElementById('ex-'+k),ext=document.getElementById('ext-'+k);if(ex&&ext){ext.textContent=q.explanation;ex.style.display='block';if(ok&&typeof askConfidence==='function')try{askConfidence(q,k,entry.id,prevB);}catch(_){}if(typeof coachAddAskButton==='function')try{coachAddAskButton(ex,q);}catch(_){}}
+  opts.querySelectorAll('.opt').forEach(o=>{const l=o.dataset.l;if(ok){if(l===chosen)o.classList.add('picked');}else{if(l===correct)o.classList.add('reveal-correct');else if(l===chosen)o.classList.add('wrong');}o.style.cursor='default';o.disabled=true;});
+  const ex=document.getElementById('ex-'+k),ext=document.getElementById('ext-'+k);if(ex&&ext){if(!ok){ext.textContent=q.explanation;ex.style.display='block';}if(ok&&typeof askConfidence==='function')try{askConfidence(q,k,entry.id,prevB,chosen);}catch(_){}if(typeof coachAddAskButton==='function')try{coachAddAskButton(ex,q);}catch(_){}}
   updateStats();save();
 }
 
@@ -988,10 +988,10 @@ function ans(btn,chosen,correct,k){const q=QDB[k];if(!q)return;
    skipping the prompt leaves it advanced. Choosing "guessed" undoes that one
    advance, counts the guess against its topic, and replaces the prompt. */
 function motionPref(){try{return (window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)?'auto':'smooth';}catch(e){return 'smooth';}}
-function askConfidence(q,k,entryId,prevB){
-  var ex=document.getElementById('ex-'+k);
-  if(!ex||!ex.insertBefore||document.getElementById('conf-'+k))return;
-  var ctx={q:q,prevB:prevB,id:entryId,k:k,done:false};
+function askConfidence(q,k,entryId,prevB,picked){
+  var opts=document.getElementById('o-'+k), host=opts&&opts.parentNode;
+  if(!host||!host.insertBefore||document.getElementById('conf-'+k))return;
+  var ctx={q:q,prevB:prevB,id:entryId,k:k,done:false,picked:picked};
   var box=document.createElement('div');
   box.className='conf'; box.id='conf-'+k; box.setAttribute('role','group'); box.setAttribute('aria-label','Did you know this answer or guess?'); box.tabIndex=-1;
   var head=document.createElement('div');
@@ -1006,15 +1006,44 @@ function askConfidence(q,k,entryId,prevB){
   }
   mk('I knew it','knew',false);
   mk('I guessed','guessed',true);
+  var skip=document.createElement('button');
+  skip.type='button'; skip.className='conf-btn ghost'; skip.textContent='Skip';
+  skip.addEventListener('click',function(){skipConfidence(ctx);});
+  row.appendChild(skip);
   var hint=document.createElement('div');
   hint.className='conf-hint';
-  hint.textContent='A guess does not move this question up the review schedule.';
+  hint.textContent='Answer and explanation stay hidden until you choose. A guess does not move this question up the review schedule.';
   box.appendChild(head); box.appendChild(row); box.appendChild(hint);
-  ex.insertBefore(box,ex.firstChild);
+  host.insertBefore(box,opts.nextSibling||null);
   if(typeof box.scrollIntoView==='function'){try{box.scrollIntoView({block:'center',behavior:motionPref()});}catch(e){}}
   try{box.focus({preventScroll:true});}catch(e){}
 }
+function revealAnswered(ctx){
+  var opts=document.getElementById('o-'+ctx.k), ex=document.getElementById('ex-'+ctx.k), ext=document.getElementById('ext-'+ctx.k);
+  if(opts)opts.querySelectorAll('.opt').forEach(function(o){var l=o.getAttribute('data-l');o.classList.remove('picked');if(l===ctx.q.correct)o.classList.add('correct');else if(l===ctx.picked)o.classList.add('wrong');o.disabled=true;});
+  if(ex&&ext){ext.textContent=ctx.q.explanation;ex.style.display='block';}
+}
+function skipConfidence(ctx){
+  if(!ctx)return;
+  ctx.done=true;
+  revealAnswered(ctx);
+  var node=document.getElementById('conf-'+ctx.k);
+  if(node&&node.parentNode&&node.parentNode.removeChild)node.parentNode.removeChild(node);
+  updateStats();save();
+}
 
+function makeConfNote(conf,ctx){
+  var note=document.createElement('div');
+  note.id='conf-note-'+ctx.k;
+  note.className='conf-done '+(conf==='guessed'?'conf-guessed':'conf-knew');
+  note.setAttribute('role','status'); note.tabIndex=-1;
+  note.textContent=conf==='guessed'?'Marked guessed. It comes back on its current step, not one higher.':'Marked as known.';
+  var ch=document.createElement('button');
+  ch.type='button'; ch.className='conf-change'; ch.textContent='Change';
+  ch.addEventListener('click',function(){ctx.done=false;setConfidence(conf==='guessed'?'knew':'guessed',ctx);});
+  note.appendChild(ch);
+  return note;
+}
 function setConfidence(choice,ctx){
   if(!ctx)return;
   var conf=(choice==='guessed')?'guessed':'knew';
@@ -1046,19 +1075,12 @@ function setConfidence(choice,ctx){
       m[id]=r;
     }
   }catch(e){}
+  revealAnswered(ctx);
+  var note=makeConfNote(conf,ctx);
   var node=document.getElementById('conf-'+ctx.k);
-  if(node&&node.parentNode&&node.parentNode.replaceChild){
-    var note=document.createElement('div');
-    note.className='conf-done '+(conf==='guessed'?'conf-guessed':'conf-knew');
-    note.setAttribute('role','status'); note.tabIndex=-1;
-    note.textContent=conf==='guessed'?'Marked guessed. It comes back on its current step, not one higher.':'Marked as known.';
-    var ch=document.createElement('button');
-    ch.type='button'; ch.className='conf-change'; ch.textContent='Change';
-    ch.addEventListener('click',function(){ctx.done=false;setConfidence(conf==='guessed'?'knew':'guessed',ctx);});
-    note.appendChild(ch);
-    node.parentNode.replaceChild(note,node);
-    try{note.focus({preventScroll:true});}catch(e){}
-  }
+  var old=document.getElementById('conf-note-'+ctx.k);
+  if(node&&node.parentNode&&node.parentNode.replaceChild){node.parentNode.replaceChild(note,node);try{note.focus({preventScroll:true});}catch(e){}}
+  else if(old&&old.parentNode&&old.parentNode.replaceChild){old.parentNode.replaceChild(note,old);try{note.focus({preventScroll:true});}catch(e){}}
   updateStats();save();
   /* A guess change changes the report without changing total, so the save above skips it. */
   if(conf==='guessed'||prev==='guessed')try{syncSend(true);}catch(e){}

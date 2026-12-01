@@ -67,6 +67,11 @@ assert.match(gaHtml, /Math\.min\(SRS_DAYS\[[a-z.]+\],1\)/, 'GA guessed due withi
 assert.match(gaHtml, /Guessed this week: /, 'GA weekly guess line');
 assert.match(gaHtml, /AMBIGUOUS QUESTIONS/, 'GA ambiguous question list');
 assert.match(gaHtml, /conf-change/, 'GA confidence change button');
+assert.match(gaHtml, /Answer and explanation stay hidden until you choose/, 'GA prompt hides the reveal');
+assert.match(gaHtml, /if\(!ok\)\{ext\.textContent=q\.explanation/, 'GA a correct answer withholds the explanation');
+assert.match(gaHtml, /askConfidence\(q,k,entry\.id,prevB,chosen\)/, 'GA prompt gets the chosen letter');
+assert.match(gaHtml, /function revealAnswered\(/, 'GA reveal helper');
+assert.match(gaHtml, /function skipConfidence\(/, 'GA skip helper');
 const mdSyncUrl = mdHtml.match(/var IHUB_SYNC_URL='([^']+)'/)[1];
 assert.equal(gaHtml.includes(mdSyncUrl), true);
 assert.match(indexHtml, /href="GA_Exam_Prep\.html"/);
@@ -498,6 +503,28 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   page.setConfidence('guessed', cctx);
   assert.equal(page.srsGet(q).b, 1, 'GA change back to guessed undoes the advance');
   assert.equal(page.srsGet(q).guessed, 1, 'GA change back to guessed counts once');
+
+  const fakeOpts = ['A', 'B', 'C', 'D'].map(function (l) {
+    const s = new Set();
+    return { getAttribute() { return l; }, classList: { add(c) { s.add(c); }, remove(c) { s.delete(c); }, contains(c) { return s.has(c); } }, disabled: false };
+  });
+  const fakeEx = { style: {} }, fakeExt = { textContent: '' };
+  const prompt = { parentNode: { removeChild() {} } };
+  const realGet = page.document.getElementById.bind(page.document);
+  page.document.getElementById = function (id) {
+    if (id === 'o-fake') return { querySelectorAll() { return fakeOpts; } };
+    if (id === 'ex-fake') return fakeEx;
+    if (id === 'ext-fake') return fakeExt;
+    if (id === 'conf-fake') return prompt;
+    return realGet(id);
+  };
+  page.revealAnswered({ k: 'fake', q: q, picked: q.correct });
+  assert.equal(fakeExt.textContent, q.explanation, 'GA reveal writes the explanation');
+  assert.equal(fakeEx.style.display, 'block', 'GA reveal shows the explanation block');
+  assert.equal(fakeOpts.find(function (o) { return o.getAttribute() === q.correct; }).classList.contains('correct'), true, 'GA reveal marks the correct option');
+  page.skipConfidence({ k: 'fake', q: q, picked: q.correct });
+  assert.equal(fakeExt.textContent, q.explanation, 'GA skip still reveals the explanation');
+  page.document.getElementById = realGet;
 
   hist.length = 0;
   hist.push({ ...base, id: 'k1', question: 'knew one', userAnswer: 'A', isCorrect: true, conf: null });

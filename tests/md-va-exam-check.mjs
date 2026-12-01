@@ -543,7 +543,17 @@ function confidenceChecks(page, label) {
   assert.match(page.progReportText(), /Confidence answered: 0 of 1 \(0%\)/, label + ' adoption before choosing');
   assert.match(page.document.getElementById('questions-container').innerHTML, /Did you know it, or did you guess\?/, label + ' prompt after a correct answer');
   assert.equal(page.srsGet(q).b, 2, label + ' correct answer advances before the prompt');
+  const preK = page.practiceSet.uid + '-0';
+  const preHtml = page.document.getElementById('questions-container').innerHTML;
+  assert.equal(/reveal-correct|class="opt correct"/.test(preHtml), false, label + ' correct answer is not revealed yet');
+  assert.match(preHtml, /data-conf-skip/, label + ' skip is offered');
+  assert.ok(preHtml.includes('id="ext-' + preK + '"></div>'), label + ' explanation text is withheld');
+  assert.equal(page.practiceSet.revealed[0], 0, label + ' card is still unrevealed');
   page.setConfidence('guessed');
+  const postHtml = page.document.getElementById('questions-container').innerHTML;
+  assert.equal(page.practiceSet.revealed[0], 1, label + ' choice reveals the card');
+  assert.match(postHtml, /class="opt correct"/, label + ' correct option is shown after the choice');
+  assert.match(postHtml, new RegExp('id="ext-' + preK + '">[^<]'), label + ' explanation is shown after the choice');
   assert.equal(st.confAnswered, 1, label + ' the guess counts as answered confidence');
   assert.match(page.progReportText(), /Confidence answered: 1 of 1 \(100%\)/, label + ' adoption after choosing');
   assert.match(page.progReportText(), /Known accuracy: 0% \(excludes guessed answers\)/, label + ' known accuracy excludes the guess');
@@ -553,6 +563,22 @@ function confidenceChecks(page, label) {
   assert.match(page.document.getElementById('questions-container').innerHTML, /Marked guessed/, label + ' prompt replaced by the note');
   page.setConfidence('guessed');
   assert.equal(st.topicGuessed[q.topic], 1, label + ' confidence applies once');
+
+  /* Skip reveals the answer without recording a confidence choice. */
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.confAsked = 0; st.confAnswered = 0;
+  hist.length = 0;
+  page.srsAll()[id] = { b: 1, seen: 1, missed: 0, due: 0 };
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'skip', orders: [], picks: [], done: [], revealed: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'skip-0');
+  assert.match(page.document.getElementById('questions-container').innerHTML, /data-conf-skip/, label + ' skip prompt visible');
+  page.skipConfidence();
+  const skipHtml = page.document.getElementById('questions-container').innerHTML;
+  assert.equal(st.confAnswered, 0, label + ' skip does not count as answered confidence');
+  assert.equal(page.practiceSet.revealed[0], 1, label + ' skip reveals the answer');
+  assert.equal(page.practiceSet.pend[0], null, label + ' skip clears the pending choice');
+  assert.ok(skipHtml.includes('id="ext-skip-0">') && /id="ext-skip-0">[^<]/.test(skipHtml), label + ' skip shows the explanation');
+  assert.equal(/data-conf-skip/.test(skipHtml), false, label + ' skip removes the prompt');
 
   /* Changing the choice reverses the old effect, then applies the new one. */
   st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.confAsked = 0; st.confAnswered = 0;

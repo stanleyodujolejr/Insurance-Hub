@@ -1168,6 +1168,8 @@ function paintPractice(){
   QDB[k]=q;
   var picked=ps.picks[ps.i];
   var done=!!ps.done[ps.i];
+  var revealed=!!(ps.revealed&&ps.revealed[ps.i]);
+  var show=done&&(revealed||picked!==q.correct);
   var last=ps.i>=ps.qs.length-1;
   var tag='';
   try{var _r=srsGet(q); if(_r&&_r.missed>0) tag=' <span class="srs-tag">missed '+_r.missed+'\u00D7</span>';}catch(e){}
@@ -1179,26 +1181,29 @@ function paintPractice(){
   html+='<div class="options" id="o-'+k+'"'+(done?' data-done="1"':'')+'>';
   order.forEach(function(pair,slot){
     var cls='opt';
-    if(done){
+    if(done&&show){
       if(pair[0]===q.correct&&pair[0]===picked) cls+=' correct';
       else if(pair[0]===q.correct) cls+=' reveal-correct';
       else if(pair[0]===picked) cls+=' wrong';
-    }
+    }else if(done&&pair[0]===picked) cls+=' picked';
     html+='<button type="button" class="'+cls+'" data-l="'+pair[0]+'"'+(done?' disabled':'')+'><span class="opt-letter">'+'ABCD'.charAt(slot)+'</span><span>'+fEscape(pair[1]||'')+'</span></button>';
   });
   html+='</div>';
   var confChoice=(ps.confs&&ps.confs[ps.i])||null;
   var confHtml='';
   if(done&&picked===q.correct){
-    confHtml=confChoice
-      ? '<div class="conf-done '+(confChoice==='guessed'?'conf-guessed':'conf-knew')+'" role="status" tabindex="-1">'+(confChoice==='guessed'?'Marked guessed. It comes back on its current step, not one higher.':'Marked as known.')+' <button type="button" class="conf-change" data-conf-change="1">Change</button></div>'
-      : '<div class="conf" id="conf-'+k+'" role="group" aria-label="Did you know this answer or guess?" tabindex="-1"><div class="conf-q">Did you know it, or did you guess?</div><div class="conf-btns"><button type="button" class="conf-btn" data-conf="knew">I knew it</button><button type="button" class="conf-btn ghost" data-conf="guessed">I guessed</button></div><div class="conf-hint">A guess does not move this question up the review schedule.</div></div>';
+    if(!revealed){
+      confHtml='<div class="conf" id="conf-'+k+'" role="group" aria-label="Did you know this answer or guess?" tabindex="-1"><div class="conf-q">Did you know it, or did you guess?</div><div class="conf-btns"><button type="button" class="conf-btn" data-conf="knew">I knew it</button><button type="button" class="conf-btn ghost" data-conf="guessed">I guessed</button><button type="button" class="conf-btn ghost" data-conf-skip="1">Skip</button></div><div class="conf-hint">Answer and explanation stay hidden until you choose. A guess does not move this question up the review schedule.</div></div>';
+    }else if(confChoice){
+      confHtml='<div class="conf-done '+(confChoice==='guessed'?'conf-guessed':'conf-knew')+'" role="status" tabindex="-1">'+(confChoice==='guessed'?'Marked guessed. It comes back on its current step, not one higher.':'Marked as known.')+' <button type="button" class="conf-change" data-conf-change="1">Change</button></div>';
+    }
   }
-  html+='<div class="explanation" id="ex-'+k+'" style="display:'+(done?'block':'none')+'"><div class="expl-label">Why this is the answer</div>'+confHtml+'<div id="ext-'+k+'">'+(done?fEscape(q.explanation):'')+'</div></div>';
+  html+=confHtml;
+  html+='<div class="explanation" id="ex-'+k+'" style="display:'+(show?'block':'none')+'"><div class="expl-label">Why this is the answer</div><div id="ext-'+k+'">'+(show?fEscape(q.explanation):'')+'</div></div>';
   html+='<div class="q-nav">';
   html+='<button type="button" id="prac-prev"'+(ps.i<=0?' disabled':'')+'>Previous</button>';
   html+='<div class="q-pos">'+(ps.i+1)+' / '+ps.qs.length+'</div>';
-  html+='<button type="button" id="prac-next"'+( !done||last?' disabled':'')+'>'+(last?'End of set':'Next')+'</button>';
+  html+='<button type="button" id="prac-next"'+( !show||last?' disabled':'')+'>'+(last?'End of set':'Next')+'</button>';
   html+='</div></div>';
   con.innerHTML=html;
   if(!done){
@@ -1209,6 +1214,9 @@ function paintPractice(){
   var cf=document.getElementById('conf-'+k);
   if(cf)cf.querySelectorAll('[data-conf]').forEach(function(b){
     b.addEventListener('click',function(){setConfidence(b.getAttribute('data-conf')==='knew'?'knew':'guessed',ps.i);});
+  });
+  if(cf)cf.querySelectorAll('[data-conf-skip]').forEach(function(b){
+    b.addEventListener('click',function(){skipConfidence(ps.i);});
   });
   con.querySelectorAll('[data-conf-change]').forEach(function(b){
     b.addEventListener('click',function(){var _c=(practiceSet.confs||[])[practiceSet.i];setConfidence(_c==='guessed'?'knew':'guessed',practiceSet.i);});
@@ -1233,7 +1241,7 @@ function revealConf(k){
   if(c&&c.focus)try{c.focus({preventScroll:true});}catch(e){}
 }
 function renderQs(qs,label){
-  practiceSet={qs:qs,i:0,label:label||'',uid:Date.now(),orders:[],picks:[],done:[],confs:[],pend:[]};
+  practiceSet={qs:qs,i:0,label:label||'',uid:Date.now(),orders:[],picks:[],done:[],revealed:[],confs:[],pend:[]};
   paintPractice();
   window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -1246,18 +1254,20 @@ function ans(btn,chosen,correct,k){const q=QDB[k];if(!q)return;
   state.topicScores[q.topic].total++;if(ok)state.topicScores[q.topic].correct++;
   var entry={id:Date.now()+Math.random(),topic:q.topic,question:q.question,options:q.options,correct:q.correct,explanation:q.explanation,userAnswer:chosen,isCorrect:ok,conf:null,ts:Date.now()};
   state.reviewHistory.push(entry);
-  opts.querySelectorAll('.opt').forEach(o=>{const l=o.dataset.l;if(l===correct)o.classList.add(ok&&l===chosen?'correct':'reveal-correct');else if(l===chosen&&!ok)o.classList.add('wrong');o.style.cursor='default';o.disabled=true;});
+  opts.querySelectorAll('.opt').forEach(o=>{const l=o.dataset.l;if(ok){if(l===chosen)o.classList.add('picked');}else{if(l===correct)o.classList.add('reveal-correct');else if(l===chosen)o.classList.add('wrong');}o.style.cursor='default';o.disabled=true;});
   if(practiceSet){
     if(!practiceSet.confs)practiceSet.confs=[];
     if(!practiceSet.pend)practiceSet.pend=[];
+    if(!practiceSet.revealed)practiceSet.revealed=[];
     practiceSet.confs[practiceSet.i]=null;
     practiceSet.pend[practiceSet.i]=ok?{id:entry.id,prevB:prevB,q:q}:null;
     practiceSet.picks[practiceSet.i]=chosen;
     practiceSet.done[practiceSet.i]=1;
+    practiceSet.revealed[practiceSet.i]=ok?0:1;
     try{paintPractice();}catch(e){}
   }
   const ex=document.getElementById('ex-'+k);if(ex&&typeof coachAddAskButton==='function')try{coachAddAskButton(ex,q);}catch(_){}
-  updateStats();save();try{practiceNote(chosen);}catch(e){}
+  updateStats();save();if(!ok)try{practiceNote(chosen);}catch(e){}
   if(ok)setTimeout(function(){revealConf(k);},80);
 }
 
@@ -1297,6 +1307,8 @@ function setConfidence(choiceRaw,idx){
       m[id]=r;
     }
   }catch(e){}
+  if(!ps.revealed)ps.revealed=[];
+  ps.revealed[i]=1;
   updateStats();save();
   /* A guess change changes the report without changing total, so the save above skips it. */
   if(choice==='guessed'||prev==='guessed')try{syncSend(true);}catch(e){}
@@ -1304,6 +1316,16 @@ function setConfidence(choiceRaw,idx){
   try{var _n=document.querySelector('.conf-done');if(_n&&_n.focus)_n.focus({preventScroll:true});}catch(e){}
   var ex=document.getElementById('ex-'+ps.uid+'-'+i);
   if(ex&&ps.qs[i]&&typeof coachAddAskButton==='function')try{coachAddAskButton(ex,ps.qs[i]);}catch(e){}
+}
+function skipConfidence(idx){
+  var ps=practiceSet; if(!ps)return;
+  var i=(typeof idx==='number')?idx:ps.i;
+  if(!ps.pend||!ps.pend[i])return;
+  if(!ps.revealed)ps.revealed=[];
+  ps.revealed[i]=1;
+  ps.pend[i]=null;
+  if(ps.confs)ps.confs[i]=null;
+  try{paintPractice();}catch(e){}
 }
 
 function buildRevFilters(){const sel=document.getElementById('rev-topic'),cur=sel.value;sel.innerHTML='<option value="">All topics</option>';[...new Set(state.reviewHistory.map(r=>r.topic))].forEach(t=>{const o=document.createElement('option');o.value=t;o.textContent=t;if(t===cur)o.selected=true;sel.appendChild(o);});}
