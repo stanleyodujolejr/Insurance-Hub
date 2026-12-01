@@ -1050,15 +1050,19 @@ function skipConfidence(ctx){
   if(!ctx)return;
   ctx.done=true;
   delete confOpen[ctx.k];
-  confSkipped(ctx);
+  confSkipped(ctx,true);
   revealAnswered(ctx);
   var node=document.getElementById('conf-'+ctx.k);
   if(node&&node.parentNode&&node.parentNode.removeChild)node.parentNode.removeChild(node);
   updateStats();save();
 }
 /* A skipped prompt is recorded, not treated as knowledge. A skip on a correct
-   answer is subtracted from that topic's known answers, the same way a guess is. */
-function confSkipped(ctx){
+   answer is subtracted from that topic's known answers, the same way a guess is,
+   and the question is pulled back to the box it held before the answer so it
+   returns early instead of keeping the advance the skip just disowned.
+   Pulling is for the Skip button only: a prompt abandoned because the set was
+   replaced says nothing about the question, so it leaves the schedule alone. */
+function confSkipped(ctx,pull){
   if(!ctx)return;
   try{state.reviewHistory.forEach(function(r){if(r.id===ctx.id)r.conf='skipped';});}catch(e){}
   state.confSkipped=(state.confSkipped||0)+1;
@@ -1066,8 +1070,20 @@ function confSkipped(ctx){
     if(!state.topicSkipped)state.topicSkipped={};
     var tp=(ctx.q&&ctx.q.topic)||'';
     state.topicSkipped[tp]=(state.topicSkipped[tp]||0)+1;
-    /* Remember it on the question, so a later known answer can lift it. */
-    try{var m=srsAll(),id=ctx.q?qid(ctx.q):null,r=id?m[id]:null;if(r){r.skips=(r.skips||0)+1;m[id]=r;}}catch(e){}
+    try{
+      var m=srsAll(),id=ctx.q?qid(ctx.q):null,r=id?m[id]:null;
+      if(r){
+        /* Remember it on the question, so a later known answer can lift it. */
+        r.skips=(r.skips||0)+1;
+        if(pull){
+          var base=(ctx.prevB===null||ctx.prevB===undefined)?0:ctx.prevB;
+          r.b=base;
+          r.due=Date.now()+Math.min(SRS_DAYS[base],1)*86400000;
+          r.lastConf='skipped';
+        }
+        m[id]=r;
+      }
+    }catch(e){}
   }
 }
 /* Prompts that outlive their set are resolved as skipped. With the cards stacked,

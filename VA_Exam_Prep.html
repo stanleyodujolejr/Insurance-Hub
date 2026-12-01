@@ -1291,6 +1291,8 @@ function setConfidence(choiceRaw,idx){
   if(prev===choice)return;
   if(!prev)state.confAnswered=(state.confAnswered||0)+1;
   ps.confs[i]=choice;
+  /* Resolved, so a later set change must not record it again as skipped. */
+  p.done=true;
   try{state.reviewHistory.forEach(function(r){if(r.id===p.id)r.conf=choice;});}catch(e){}
   if(p.ok)try{
     var q=p.q||ps.qs[i], m=srsAll(), id=qid(q), r=m[id], base=(p.prevB===null?0:p.prevB);
@@ -1346,13 +1348,17 @@ function skipConfidence(idx){
   statHoldClear(ps.uid+'-'+i);
   ps.pend[i]=null;
   if(ps.confs)ps.confs[i]=null;
-  confSkipped(p,ps.uid+'-'+i);
+  confSkipped(p,ps.uid+'-'+i,true);
   updateStats();save();
   try{paintPractice();}catch(e){}
 }
 /* A skipped prompt is recorded, not treated as knowledge. A skip on a correct
-   answer is subtracted from that topic's known answers, the same way a guess is. */
-function confSkipped(p,k){
+   answer is subtracted from that topic's known answers, the same way a guess is,
+   and the question is pulled back to the box it held before the answer so it
+   returns early instead of keeping the advance the skip just disowned.
+   Pulling is for the Skip button only: a prompt abandoned because the set was
+   replaced says nothing about the question, so it leaves the schedule alone. */
+function confSkipped(p,k,pull){
   if(!p)return;
   try{state.reviewHistory.forEach(function(r){if(r.id===p.id)r.conf='skipped';});}catch(e){}
   state.confSkipped=(state.confSkipped||0)+1;
@@ -1360,8 +1366,20 @@ function confSkipped(p,k){
     if(!state.topicSkipped)state.topicSkipped={};
     var tp=(p.q&&p.q.topic)||'';
     state.topicSkipped[tp]=(state.topicSkipped[tp]||0)+1;
-    /* Remember it on the question, so a later known answer can lift it. */
-    try{var m=srsAll(),id=p.q?qid(p.q):null,r=id?m[id]:null;if(r){r.skips=(r.skips||0)+1;m[id]=r;}}catch(e){}
+    try{
+      var m=srsAll(),id=p.q?qid(p.q):null,r=id?m[id]:null;
+      if(r){
+        /* Remember it on the question, so a later known answer can lift it. */
+        r.skips=(r.skips||0)+1;
+        if(pull){
+          var base=(p.prevB===null||p.prevB===undefined)?0:p.prevB;
+          r.b=base;
+          r.due=Date.now()+Math.min(SRS_DAYS[base],1)*86400000;
+          r.lastConf='skipped';
+        }
+        m[id]=r;
+      }
+    }catch(e){}
   }
   statHoldClear(k);
 }
@@ -1370,7 +1388,7 @@ function confSkipped(p,k){
 function confAbandon(ps){
   if(!ps||!ps.pend)return;
   for(var i=0;i<ps.pend.length;i++){
-    var p=ps.pend[i]; if(!p)continue;
+    var p=ps.pend[i]; if(!p||p.done)continue;
     ps.pend[i]=null;
     if(ps.confs)ps.confs[i]=null;
     confSkipped(p,ps.uid+'-'+i);

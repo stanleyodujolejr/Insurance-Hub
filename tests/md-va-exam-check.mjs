@@ -606,6 +606,9 @@ function confidenceChecks(page, label) {
   assert.equal(page.srsGet(q).skips, 1, label + ' the skip is remembered on the question');
   assert.equal(page.knownCorrect(q.topic), 0, label + ' known answers exclude the skip');
   assert.match(page.progReportText(), /Skipped the prompt: 1/, label + ' report shows the skip');
+  assert.equal(page.srsGet(q).b, 1, label + ' skip undoes the advance');
+  assert.ok(page.srsGet(q).due - Date.now() <= 86400000 + 60000, label + ' a skipped question returns within a day');
+  assert.equal(page.srsGet(q).lastConf, 'skipped', label + ' skip records its confidence on the question');
 
   /* A prompt left behind when a new set starts is recorded and stops holding the header. */
   st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.topicSkipped = {}; st.confAsked = 0; st.confAnswered = 0; st.confSkipped = 0;
@@ -615,11 +618,26 @@ function confidenceChecks(page, label) {
   page.paintPractice();
   page.ans(null, q.correct, q.correct, 'ab-0');
   assert.equal(page.document.getElementById('stat-total').textContent, 0, label + ' the header holds the abandoned answer');
+  const abBox = page.srsGet(q).b;
   page.renderQs([page.__bank[2]], 'next');
+  assert.equal(page.srsGet(q).b, abBox, label + ' an abandoned prompt leaves the schedule alone');
   assert.equal(st.confSkipped, 1, label + ' an abandoned prompt is counted as skipped');
   assert.equal(st.topicSkipped[q.topic], 1, label + ' an abandoned correct answer stops counting as known');
   assert.equal(hist[0].conf, 'skipped', label + ' the abandoned entry is marked skipped');
   assert.equal(page.document.getElementById('stat-total').textContent, 1, label + ' the header unfreezes when the set is replaced');
+
+  /* A prompt that was answered is not recorded a second time when the set is replaced. */
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.topicSkipped = {}; st.confAsked = 0; st.confAnswered = 0; st.confSkipped = 0;
+  hist.length = 0;
+  page.srsAll()[id] = { b: 1, seen: 1, missed: 0, due: 0 };
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'keep', orders: [], picks: [], done: [], revealed: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'keep-0');
+  page.setConfidence('knew');
+  page.renderQs([page.__bank[2]], 'next');
+  assert.equal(st.confSkipped, 0, label + ' an answered prompt is not counted as skipped on a set change');
+  assert.equal(hist[0].conf, 'knew', label + ' the answered entry keeps its confidence');
+  assert.equal(st.topicSkipped[q.topic], undefined, label + ' the known answer is not turned into a skip');
 
   /* A former guess stops counting once the same question is answered and marked known. */
   st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.topicSkipped = {}; st.confAsked = 0; st.confAnswered = 0; st.confSkipped = 0;
