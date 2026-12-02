@@ -20,9 +20,10 @@
  * bank. `apply()` needs the page's question id -> topic map for that, and a
  * save written before this layer existed has its mirrors replaced on the
  * first load. A record for a question the bank no longer holds is dropped on
- * load by `prune()`, so the per-question store agrees with the lines that
- * count it. The sync payload carries neither mirror: it sends the report
- * text, which is built from them, and `summary.guessed`, the overall count.
+ * load by `prune()`, and a flashcard record whose term has left the deck by
+ * `pruneCards()`, so each store agrees with what the page can act on. The sync
+ * payload carries neither mirror: it sends the report text, which is built
+ * from them, and `summary.guessed`, the overall count.
  *
  * Everything here takes `state` as its first argument and touches no DOM.
  */
@@ -130,6 +131,23 @@ var IHUB_STATS = (function () {
     return removed;
   }
 
+  /* The flashcard store is keyed by term text. `cardCounts` and `cardDeck` walk
+     the deck rather than the store, so a term the deck no longer carries leaves
+     a record nothing can reach - and if the term is ever restored, its old
+     schedule comes back with it. Drop those records on load, under the same
+     rule as `prune`: only a deck with terms prunes. */
+  function pruneCards(state, terms) {
+    if (!state || !state.cards || typeof state.cards !== 'object') return 0;
+    if (!Array.isArray(terms) || !terms.length) return 0;
+    var keep = {}, removed = 0;
+    terms.forEach(function (t) { if (typeof t === 'string' && t) keep[t] = 1; });
+    if (!Object.keys(keep).length) return 0;
+    Object.keys(state.cards).forEach(function (t) {
+      if (!Object.prototype.hasOwnProperty.call(keep, t)) { delete state.cards[t]; removed++; }
+    });
+    return removed;
+  }
+
   /* Write the lifetime numbers from the stored data. The counters are a view,
      never a second record: nothing else may add to them. `topics` is the
      page's question id -> topic map; without it the stored mirrors are left
@@ -214,6 +232,7 @@ var IHUB_STATS = (function () {
     fold: fold,
     mirrors: mirrors,
     prune: prune,
+    pruneCards: pruneCards,
     apply: apply,
     migrate: migrate,
     trim: trim,

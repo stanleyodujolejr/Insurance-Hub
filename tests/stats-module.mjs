@@ -19,7 +19,7 @@ const sandbox = { console };
 vm.runInNewContext(source, sandbox, { filename: 'ihub_stats.js' });
 const STATS = sandbox.IHUB_STATS;
 
-for (const name of ['blankBase', 'dayKey', 'fold', 'mirrors', 'prune', 'apply', 'migrate', 'trim', 'days']) {
+for (const name of ['blankBase', 'dayKey', 'fold', 'mirrors', 'prune', 'pruneCards', 'apply', 'migrate', 'trim', 'days']) {
   assert.equal(typeof STATS[name], 'function', `module exposes ${name}`);
 }
 assert.equal(STATS.LIMIT, 500, 'the log keeps its 500 entries');
@@ -137,6 +137,19 @@ const before = JSON.stringify(STATS.mirrors(unloaded.srs, qtopics));
 STATS.prune(unloaded, qtopics);
 assert.equal(JSON.stringify(STATS.mirrors(unloaded.srs, qtopics)), before, 'pruning does not change the derived mirrors');
 
+/* The flashcard store is keyed by term text, so the deck's terms are its keys. */
+const cardSave = { cards: { Deductible: { b: 2 }, Coinsurance: { b: 4 }, 'a term the deck dropped': { b: 5 } } };
+assert.equal(STATS.pruneCards(cardSave, ['Deductible', 'Coinsurance', 'Copay']), 1, 'the record for a term that left the deck goes');
+assert.deepEqual(Object.keys(cardSave.cards).sort(), ['Coinsurance', 'Deductible'], 'the deck terms keep their records');
+assert.equal(STATS.pruneCards(cardSave, ['Deductible', 'Coinsurance', 'Copay']), 0, 'a pruned deck prunes nothing');
+assert.equal(STATS.pruneCards({ cards: { gone: {} } }, ['Deductible']), 1, 'a record for a term that left the deck goes even when it is the only one');
+const unusableDeck = { cards: { Deductible: {} } };
+assert.equal(STATS.pruneCards(unusableDeck, ['', null, 7]), 0, 'a deck list with no usable term drops nothing');
+assert.deepEqual(Object.keys(unusableDeck.cards), ['Deductible'], 'nothing went while the deck list was unusable');
+assert.equal(STATS.pruneCards({ cards: { Deductible: {} } }, []), 0, 'an empty deck drops nothing');
+assert.equal(STATS.pruneCards({ cards: { Deductible: {} } }, null), 0, 'no deck drops nothing');
+assert.equal(STATS.pruneCards({}, ['Deductible']), 0, 'a profile with no card store drops nothing');
+
 s = blank();
 s.streak = 4;
 s.confAsked = 9;
@@ -219,9 +232,10 @@ for (const page of PAGES) {
   assert.match(html, /IHUB_STATS\.trim\(state\);/, `${page} trims through the layer`);
   assert.match(html, /base:state\.base/, `${page} saves the checkpoint`);
   assert.match(html, /IHUB_STATS\.migrate\(state\);/, `${page} migrates the checkpoint`);
-  assert.match(html, /IHUB_STATS\.migrate\(state\);IHUB_STATS\.prune\(state,qidTopics\(\)\);/, `${page} drops records whose question left the bank on load`);
+  assert.match(html, /IHUB_STATS\.migrate\(state\);IHUB_STATS\.prune\(state,qidTopics\(\)\);IHUB_STATS\.pruneCards\(state,cardTerms\(\)\);/, `${page} drops records whose question or term left on load`);
   assert.match(html, /IHUB_STATS\.apply\(state,qidTopics\(\)\);/, `${page} applies the fold with the question topics`);
   assert.match(html, /function qidTopics\(/, `${page} maps a question id to its topic`);
+  assert.match(html, /function cardTerms\(/, `${page} lists the deck terms it keeps records for`);
   assert.equal((html.match(/IHUB_STATS\.apply\(state,qidTopics\(\)\);/g) || []).length >= 3, true, `${page} applies the fold on load, on every answer and on every repaint`);
   assert.equal(/state\.topicGuessed\[[^\]]+\]\s*(=[^=]|\+\+|--|-=|\+=)/.test(html), false, `${page} never counts guesses by hand`);
   assert.equal(/state\.topicSkipped\[[^\]]+\]\s*(=[^=]|\+\+|--|-=|\+=)/.test(html), false, `${page} never counts skips by hand`);
