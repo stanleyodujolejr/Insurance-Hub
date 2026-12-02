@@ -84,6 +84,7 @@ assert.match(gaHtml, /data-fc-grade="known">Knew it<\/button>/, 'GA flashcard kn
 assert.equal(gaHtml.includes('>Got it</button>'), false, 'GA two-way card grade is gone');
 assert.match(gaHtml, /function cardRecord\(t,ok,conf\)/, 'GA card grade takes a confidence');
 assert.match(gaHtml, /conf==='guessed'\?1:SRS_DAYS\[r\.b\]/, 'GA guessed cards return tomorrow');
+assert.match(gaHtml, /if\(\(window\.innerWidth\|\|0\)>560\)return;/, 'GA card scroll stays on phones');
 assert.match(gaHtml, /function confCalibration/, 'GA calibration helper');
 assert.match(gaHtml, /Answer and explanation stay hidden until you choose/, 'GA prompt hides the reveal');
 assert.equal(/if\(!ok\)\{ext\.textContent=q\.explanation/.test(gaHtml), false, 'GA wrong answers now wait for the prompt');

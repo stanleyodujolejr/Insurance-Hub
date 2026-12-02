@@ -64,6 +64,7 @@ for (const [name, html] of [['MD', mdHtml], ['VA', vaHtml]]) {
   assert.match(html, /fcGrade\('guessed'\);/, name + ' guess button grades a guess');
   assert.match(html, /fcGrade\('known'\);/, name + ' knew button grades a known card');
   assert.equal(/fcGrade\((true|false)\)/.test(html), false, name + ' no two-way grade call left');
+  assert.match(html, /if\(\(window\.innerWidth\|\|0\)>560\)return;/, name + ' card scroll stays on phones');
 }
 
 function boot(html, stateCode) {
