@@ -641,6 +641,7 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   const holdQ = page.__bank[5];
   st.total = 0; st.correct = 0; st.streak = 0;
   st.topicScores = {}; st.topicGuessed = {};
+  hist.length = 0;
   page.__qdb['hold-0'] = holdQ;
   page.srsAll()[page.qid(holdQ)] = { b: 1, seen: 1, missed: 0, due: 0 };
   const realAskHold = page.askConfidence;
@@ -787,6 +788,43 @@ const cardsDone = page.document.getElementById('fc-wrap').innerHTML;
 assert.match(cardsDone, /You knew 8 of 10/, 'GA the done screen counts known cards');
 assert.match(cardsDone, /1 still learning and 1 guessed will be back tomorrow/, 'GA the done screen explains both resets');
 assert.match(page.progReportText(), /Guessed last try: 1/, 'GA the report counts guessed cards');
+
+/* A save written before the counter checkpoint loads with the numbers it
+   already showed, and saving it again keeps them. */
+(function savedCountersCheck() {
+  const st = page.__state();
+  const tp = page.__bank[0].topic;
+  const other = page.__bank.find((q) => q.topic !== tp).topic;
+  const start = Date.UTC(2026, 0, 1);
+  const log = [];
+  for (let i = 0; i < 40; i++) {
+    log.push({
+      id: 'L' + i, topic: tp, question: 'q' + i, options: {}, correct: 'A', explanation: '',
+      userAnswer: 'A', isCorrect: i % 2 === 0, conf: null, ts: start + i * 60000
+    });
+  }
+  const scores = { [tp]: { total: 620, correct: 420 }, [other]: { total: 20, correct: 10 } };
+  page.localStorage.setItem('ga_exam_v1', JSON.stringify({ total: 640, correct: 430, topicScores: scores, reviewHistory: log }));
+  page.load();
+  assert.equal(st.total, 640, 'GA a save from before the checkpoint keeps its total');
+  assert.equal(st.correct, 430, 'GA a save from before the checkpoint keeps its correct count');
+  assert.deepEqual(st.topicScores, scores, 'GA a save from before the checkpoint keeps its topic scores');
+  assert.deepEqual(st.base.days, {}, 'GA the existing log stays the day source');
+  page.statHold.length = 0;
+  page.updateStats();
+  assert.equal(page.document.getElementById('stat-total').textContent, 640, 'GA the header shows the same total');
+  assert.equal(page.document.getElementById('stat-correct').textContent, 430, 'GA the header shows the same correct count');
+  assert.equal(page.document.getElementById('stat-pct').textContent, '67%', 'GA the header shows the same score');
+
+  page.save();
+  const written = JSON.parse(page.localStorage.getItem('ga_exam_v1'));
+  assert.equal(written.base && written.base.n, 600, 'GA the checkpoint is saved on the next save');
+  assert.equal(written.reviewHistory.length, 40, 'GA the log is saved as it was');
+  page.load();
+  assert.equal(st.total, 640, 'GA a reloaded checkpoint keeps its total');
+  assert.equal(st.correct, 430, 'GA a reloaded checkpoint keeps its correct count');
+  assert.deepEqual(st.topicScores, scores, 'GA a reloaded checkpoint keeps its topic scores');
+})();
 
 console.log('ga-exam-check: ok', page.__bank.length, 'questions');
 

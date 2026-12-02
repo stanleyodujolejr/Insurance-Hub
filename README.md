@@ -26,6 +26,22 @@ node tools/inline_confidence.mjs
 
 Both test suites check that every page copy matches the module and fail with the rebuild command when one has drifted. `node tools/inline_confidence.mjs --check` runs the same check on its own.
 
+## Editing the counters
+
+What the three exam pages count over a lifetime - questions answered, answers right, the per-topic scores and days studied - is not written as answers happen. It is a fold over `state.base` (a checkpoint) and `state.reviewHistory` (the answer log), in `ihub_stats.js`.
+
+`IHUB_STATS.apply(state)` is the only writer: the answer handlers push their log entry and then call it, and `load()` calls it after migrating a save written before the checkpoint existed. `save()` folds the entries it drops when the log hits its 500-entry limit into `state.base`, so trimming the log no longer loses lifetime totals or days studied.
+
+The confidence mirrors (`topicGuessed`, `topicSkipped`) and the prompt counters are still updated as answers happen; deriving them is a separate change.
+
+Like the confidence layer, each page carries a generated copy inline between a `BEGIN ihub_stats.js` and an `END ihub_stats.js` marker comment. Edit `ihub_stats.js`, never the copy in a page, then rebuild:
+
+```
+node tools/inline_stats.mjs
+```
+
+`node tools/check.mjs` fails when a copy has drifted and when a page counts answers by hand again.
+
 ## Before you push
 
 One command runs every check in the repo:
@@ -34,7 +50,7 @@ One command runs every check in the repo:
 node tools/check.mjs
 ```
 
-It checks the generated confidence copies, the inliner and confidence module tests, the question banks, the offline asset rule, and both page suites. To run it automatically before each push:
+It checks the generated confidence and stats copies, the inliner, confidence and stats module tests, the question banks, the offline asset rule, and both page suites. To run it automatically before each push:
 
 ```
 git config core.hooksPath tools/hooks
