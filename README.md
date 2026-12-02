@@ -64,6 +64,18 @@ The key: set `SYNC_TOKEN` in the Apps Script's **Project Settings → Script pro
 
 Setting the key, or changing it, invalidates every team link already handed out: a link with no key or with the old one is refused, and a device that keeps the old key keeps failing until it opens a fresh link from the Teams tab. Set the key before handing links out, and re-send them after any change. Removing the property goes back to accepting posts without a key.
 
+### Turning the key on
+
+The key does nothing until the version the web app runs is the one that checks it, and the order below is what keeps the old links working for as long as possible.
+
+1. **Deploy the script first.** Merge to `main` and watch **Actions → Deploy Apps Script**. The workflow pushes `apps-script/live/`, and, when `DEPLOYMENT_ID` is set, points the existing web app at the new version so the URL does not change. If that secret is missing the run still pushes but logs that deploy was skipped, and the live URL keeps serving the old script: add the secret as `DEPLOY.md` says and run the workflow again from `main`. The token check exists only once the web app is on the new version.
+2. **Run the editor check before setting the key.** In the Apps Script editor run `testGeorgiaRow`. It posts one row through `doPost`, checks it, and deletes it again. Once `SYNC_TOKEN` is set that test is refused as unauthorized, because it posts without a key, so run it now rather than after step 3.
+3. **Set the property.** In the editor open **Project Settings → Script properties → Add script property**: name `SYNC_TOKEN`, value a long random string. Script properties are read on every request, so no redeploy is needed after this step. Do not commit the value, paste it into a page, or put it in chat.
+4. **Reissue the links, then hand them out.** In the editor run `teams()`. It rewrites the **Link** column of the Teams tab so every link carries `&k=<key>`. The moment the property is set, a link handed out earlier is refused, and a device that keeps the old key keeps failing until it opens a fresh link: the page stores the key from `?k=` over the one it had, so opening the new link is all a student has to do. Reissue on the day you set or change the key, and send the new links before telling anyone the key is live.
+5. **Check one link end to end.** Open a fresh link on a phone, turn auto-send on, answer a question, and confirm the row reaches `Latest`. If nothing arrives, the page is sending a key the script does not have: compare the `k=` in the link with the property value. A post refused this way shows in the sync box and is not retried.
+
+The window where links are refused is between step 3 and step 4, so do those back to back. Deleting the `SYNC_TOKEN` property ends the check and makes the old keyless links work again.
+
 Delete: the page's sync box has **Delete from sheet**, which posts `op: 'delete'` with the name, state, team and key. The script removes that person's rows from `Latest`, `Results` and `Log`, matched on all three so a namesake on another team is left alone. The page turns auto-send off once the Sheet confirms, and the progress on the device is not touched.
 
 Retry: a failed send is kept as pending, with the try count and the next try time stored next to the opt-in. Tries back off 1, 4 and 16 minutes, then an hour, and happen on the next study session, when the tab becomes visible again, or when the browser comes back online. A refusal (a wrong key, a bad payload) is not retried: the same body would be refused again, so it is shown and dropped. `tests/sync-hardening.mjs` runs all three guards against all three pages.
