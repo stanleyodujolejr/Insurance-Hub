@@ -54,6 +54,19 @@ for (const [name, html] of [['MD', mdHtml], ['VA', vaHtml]]) {
   assert.match(html, /Skipped the prompt: /, name + ' report skip line');
   assert.match(html, /function confCalibration/, name + ' calibration helper');
   assert.match(html, /Said knew it, next try right: /, name + ' calibration report line');
+  assert.match(html, /id="fc-no" type="button">Still learning<\/button>/, name + ' flashcard still learning grade');
+  assert.match(html, /id="fc-guess" type="button">Guessed it<\/button>/, name + ' flashcard guessed grade');
+  assert.match(html, /id="fc-yes" type="button">Knew it<\/button>/, name + ' flashcard known grade');
+  assert.equal(html.includes('data-fc-grade'), false, name + ' no dead grade attributes');
+  assert.equal(html.includes('>Got it</button>'), false, name + ' the two-way card grade is gone');
+  assert.match(html, /function cardRecord\(t,conf\)/, name + ' card grade takes one confidence');
+  assert.match(html, /r\.lastConf=conf==='known'\?'knew':conf/, name + ' card confidence recorded');
+  assert.match(html, /conf==='guessed'\?1:SRS_DAYS\[r\.b\]/, name + ' guessed cards return tomorrow');
+  assert.match(html, /fcGrade\('guessed'\);/, name + ' guess button grades a guess');
+  assert.match(html, /fcGrade\('known'\);/, name + ' knew button grades a known card');
+  assert.equal(/fcGrade\((true|false)\)/.test(html), false, name + ' no two-way grade call left');
+  assert.match(html, /if\(!fcDeck\|\|window\.innerWidth>560\)return;/, name + ' card scroll stays on phones');
+  assert.match(html, /padding-bottom:calc\(72px \+ env\(safe-area-inset-bottom\)\)/, name + ' deck reserves one nav height');
 }
 
 function boot(html, stateCode) {
@@ -856,6 +869,48 @@ function confidenceChecks(page, label) {
   const floor = page.readiness();
   assert.ok(floor && floor.practice >= 0, label + ' readiness never goes negative');
 }
+function cardChecks(page, label) {
+  const st = page.__state();
+  st.cards = {};
+  const term = '__card_probe__';
+  page.cardRecord(term, 'known');
+  assert.equal(page.cardGet(term).b, 1, label + ' a known card advances a box');
+  assert.equal(page.cardGet(term).lastConf, 'knew', label + ' a known card records knew');
+  page.cardRecord(term, 'guessed');
+  const guess = page.cardGet(term);
+  assert.equal(guess.b, 0, label + ' a guessed card starts again');
+  assert.equal(guess.lastConf, 'guessed', label + ' a guessed card records the guess');
+  const day = 86400000;
+  assert.ok(guess.due > Date.now() + day - 3600000 && guess.due <= Date.now() + day + 3600000, label + ' a guessed card returns tomorrow');
+  page.cardRecord(term, 'learning');
+  assert.equal(page.cardGet(term).b, 0, label + ' still learning stays in the first box');
+  assert.equal(page.cardGet(term).missed, 1, label + ' still learning counts a miss');
+  assert.equal(page.cardGet(term).lastConf, 'learning', label + ' still learning is recorded');
+  assert.ok(page.cardGet(term).due <= Date.now(), label + ' still learning comes back now');
+
+  st.cards = {};
+  page.fcStart();
+  assert.equal(page.fcDeck.list.length, 10, label + ' a card deck starts');
+  const first = page.fcDeck.list[0].term, second = page.fcDeck.list[1].term, third = page.fcDeck.list[2].term;
+  page.fcFlip();
+  page.fcGrade('guessed');
+  assert.equal(page.cardGet(first).b, 0, label + ' the deck records a guess');
+  page.fcFlip();
+  page.fcGrade('known');
+  assert.equal(page.cardGet(second).b, 1, label + ' the deck records a known card');
+  page.fcFlip();
+  page.fcGrade('learning');
+  assert.equal(page.cardGet(third).missed, 1, label + ' the deck records still learning');
+  while (page.fcDeck.i < page.fcDeck.list.length) { page.fcFlip(); page.fcGrade('known'); }
+  const done = page.document.getElementById('fc-wrap').innerHTML;
+  assert.match(done, /You knew 8 of 10/, label + ' the done screen counts known cards');
+  assert.match(done, /1 still learning and 1 guessed will be back tomorrow/, label + ' the done screen explains both resets');
+  assert.match(page.progReportText(), /Guessed last try: 1/, label + ' the report counts guessed cards');
+  st.cards = {};
+}
+cardChecks(md, 'MD');
+cardChecks(va, 'VA');
+
 confidenceChecks(md, 'MD');
 confidenceChecks(va, 'VA');
 

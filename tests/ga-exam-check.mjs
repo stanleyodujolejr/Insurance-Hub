@@ -78,6 +78,16 @@ assert.match(gaHtml, /skip\.setAttribute\('data-conf-skip','1'\)/, 'GA skip butt
 assert.match(gaHtml, /function confAbandonAll/, 'GA abandoned prompts resolved');
 assert.match(gaHtml, /Q'\+\(prior\+i\+1\)/, 'GA question numbers do not repeat across sets');
 assert.match(gaHtml, /Skipped the prompt: /, 'GA report skip line');
+assert.match(gaHtml, /id="fc-no" type="button">Still learning<\/button>/, 'GA flashcard still learning grade');
+assert.match(gaHtml, /id="fc-guess" type="button">Guessed it<\/button>/, 'GA flashcard guessed grade');
+assert.match(gaHtml, /id="fc-yes" type="button">Knew it<\/button>/, 'GA flashcard known grade');
+assert.equal(gaHtml.includes('data-fc-grade'), false, 'GA no dead grade attributes');
+assert.equal(gaHtml.includes('>Got it</button>'), false, 'GA two-way card grade is gone');
+assert.match(gaHtml, /function cardRecord\(t,conf\)/, 'GA card grade takes one confidence');
+assert.match(gaHtml, /r\.lastConf=conf==='known'\?'knew':conf/, 'GA card confidence recorded');
+assert.match(gaHtml, /conf==='guessed'\?1:SRS_DAYS\[r\.b\]/, 'GA guessed cards return tomorrow');
+assert.match(gaHtml, /if\(!fcDeck\|\|window\.innerWidth>560\)return;/, 'GA card scroll stays on phones');
+assert.match(gaHtml, /padding-bottom:calc\(72px \+ env\(safe-area-inset-bottom\)\)/, 'GA deck reserves one nav height');
 assert.match(gaHtml, /function confCalibration/, 'GA calibration helper');
 assert.match(gaHtml, /Answer and explanation stay hidden until you choose/, 'GA prompt hides the reveal');
 assert.equal(/if\(!ok\)\{ext\.textContent=q\.explanation/.test(gaHtml), false, 'GA wrong answers now wait for the prompt');
@@ -741,6 +751,39 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   }).filter(function (v) { return v && v.topicGuessed; })[0];
   assert.ok(persisted, 'GA topicGuessed saved');
 })();
+
+const cards = page.__state();
+cards.cards = {};
+const probe = '__card_probe__';
+page.cardRecord(probe, 'known');
+assert.equal(page.cardGet(probe).b, 1, 'GA a known card advances a box');
+page.cardRecord(probe, 'guessed');
+assert.equal(page.cardGet(probe).b, 0, 'GA a guessed card starts again');
+assert.equal(page.cardGet(probe).lastConf, 'guessed', 'GA a guessed card records the guess');
+assert.ok(page.cardGet(probe).due > Date.now() + 23 * 3600000, 'GA a guessed card returns tomorrow');
+page.cardRecord(probe, 'learning');
+assert.equal(page.cardGet(probe).lastConf, 'learning', 'GA still learning is recorded');
+assert.equal(page.cardGet(probe).missed, 1, 'GA still learning counts a miss');
+assert.ok(page.cardGet(probe).due <= Date.now(), 'GA still learning comes back now');
+
+cards.cards = {};
+page.fcStart();
+assert.equal(page.fcDeck.list.length, 10, 'GA a card deck starts');
+const firstC = page.fcDeck.list[0].term, secondC = page.fcDeck.list[1].term, thirdC = page.fcDeck.list[2].term;
+page.fcFlip();
+page.fcGrade('guessed');
+assert.equal(page.cardGet(firstC).b, 0, 'GA the deck records a guess');
+page.fcFlip();
+page.fcGrade('known');
+assert.equal(page.cardGet(secondC).b, 1, 'GA the deck records a known card');
+page.fcFlip();
+page.fcGrade('learning');
+assert.equal(page.cardGet(thirdC).missed, 1, 'GA the deck records still learning');
+while (page.fcDeck.i < page.fcDeck.list.length) { page.fcFlip(); page.fcGrade('known'); }
+const cardsDone = page.document.getElementById('fc-wrap').innerHTML;
+assert.match(cardsDone, /You knew 8 of 10/, 'GA the done screen counts known cards');
+assert.match(cardsDone, /1 still learning and 1 guessed will be back tomorrow/, 'GA the done screen explains both resets');
+assert.match(page.progReportText(), /Guessed last try: 1/, 'GA the report counts guessed cards');
 
 console.log('ga-exam-check: ok', page.__bank.length, 'questions');
 
