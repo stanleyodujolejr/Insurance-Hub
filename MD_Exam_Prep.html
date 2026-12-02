@@ -275,6 +275,7 @@ body.coach-open .c-fab-x{opacity:1;transform:rotate(0)}
  color:#374151;text-align:left;width:100%}
 [data-theme="dark"] .fc-def{color:#c3cad6}
 .fc-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#fc-wrap{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .fc-btn{padding:14px 12px;border-radius:11px;font-size:14px;font-weight:700;cursor:pointer;border:1.5px solid;font-family:inherit}
 .fc-no{grid-column:1/-1;background:#fff;border-color:#A32D2D;color:#A32D2D}
 .fc-guess{background:#fff;border-color:#8A6A1F;color:#7A5E1A}
@@ -760,7 +761,7 @@ function fcStart(){
   }
   fcDeck={list:deck,i:0,flipped:false,y:0,g:0,n:0};
   con.innerHTML='<div id="fc-wrap"></div>';
-  fcPaint(); window.scrollTo({top:0,behavior:'smooth'});
+  fcPaint();
 }
 function fcPaint(){
   var w=document.getElementById('fc-wrap'); if(!w||!fcDeck)return;
@@ -795,6 +796,27 @@ function fcPaint(){
     document.getElementById('fc-guess').addEventListener('click',function(){fcGrade('guessed');});
     document.getElementById('fc-no').addEventListener('click',function(){fcGrade('learning');});
   }
+  fcPlace();
+}
+/* Keep the live card and every grade button clear of the fixed bottom nav
+   and the floating coach button, which would otherwise sit over the last row. */
+function fcPlace(){
+  if(!fcDeck)return;
+  var card=document.getElementById('fc-card');
+  if(!card||typeof card.getBoundingClientRect!=='function')return;
+  var floor=window.innerHeight||0;
+  var bar=document.querySelector('.bottom-nav'), fab=document.querySelector('.c-fab');
+  if(bar&&typeof bar.getBoundingClientRect==='function'){var bt=bar.getBoundingClientRect().top;if(bt>0)floor=Math.min(floor,bt);}
+  if(fab&&typeof fab.getBoundingClientRect==='function'){var ft=fab.getBoundingClientRect().top;if(ft>0)floor=Math.min(floor,ft);}
+  floor-=12;
+  var cr=card.getBoundingClientRect(), delta=0;
+  var acts=fcDeck.flipped?document.querySelector('.fc-actions'):null;
+  if(acts&&typeof acts.getBoundingClientRect==='function'){
+    delta=acts.getBoundingClientRect().bottom-floor;
+  }else{
+    delta=cr.top-Math.max(8,(floor-cr.height)/2);
+  }
+  if(Math.abs(delta)>=4&&typeof window.scrollBy==='function')window.scrollBy({top:delta,behavior:'smooth'});
 }
 function fcFlip(){ if(fcDeck&&!fcDeck.flipped){fcDeck.flipped=true;fcPaint();} }
 function fcGrade(conf){
