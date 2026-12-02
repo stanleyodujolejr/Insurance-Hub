@@ -255,11 +255,13 @@ body.coach-open .c-fab-x{opacity:1;transform:rotate(0)}
 .fc-def{font-size:14.5px;line-height:1.65;margin-top:16px;padding-top:16px;border-top:1px solid var(--c-border);
  color:#374151;text-align:left;width:100%}
 [data-theme="dark"] .fc-def{color:#c3cad6}
-.fc-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.fc-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .fc-btn{padding:14px 12px;border-radius:11px;font-size:14px;font-weight:700;cursor:pointer;border:1.5px solid;font-family:inherit}
-.fc-no{background:#fff;border-color:#A32D2D;color:#A32D2D}
+.fc-no{grid-column:1/-1;background:#fff;border-color:#A32D2D;color:#A32D2D}
+.fc-guess{background:#fff;border-color:#8A6A1F;color:#7A5E1A}
 .fc-yes{background:#1B6F50;border-color:#1B6F50;color:#fff}
 [data-theme="dark"] .fc-no{background:#2a1e1e;border-color:#8c3a3a;color:#f0a0a0}
+[data-theme="dark"] .fc-guess{background:#282217;border-color:#8a6a1f;color:#e2c883}
 .fc-done{background:var(--c-surface);border-radius:14px;padding:26px 20px;text-align:center}
 .fc-done-i{font-size:32px;line-height:1;margin-bottom:10px}
 .fc-done-t{font-size:17px;font-weight:700;margin-bottom:8px}
@@ -615,18 +617,21 @@ function srsUpdateBadge(){
    term recall never inflates the exam-question retention numbers.        */
 function cardsAll(){ if(!state.cards)state.cards={}; return state.cards; }
 function cardGet(t){ return cardsAll()[t]||null; }
-function cardRecord(t,ok){
-  var m=cardsAll(), r=m[t]||{b:0,seen:0,missed:0,due:0};
+function cardRecord(t,ok,conf){
+  var m=cardsAll(), r=m[t]||{b:0,seen:0,missed:0,guessed:0,due:0};
   r.seen=(r.seen||0)+1;
-  if(ok)r.b=Math.min(SRS_MAX,(r.b||0)+1); else {r.b=0;r.missed=(r.missed||0)+1;}
-  r.last=Date.now(); r.due=Date.now()+SRS_DAYS[r.b]*86400000;
+  if(ok&&conf!=='guessed')r.b=Math.min(SRS_MAX,(r.b||0)+1);
+  else {r.b=0;if(conf==='guessed')r.guessed=(r.guessed||0)+1;else r.missed=(r.missed||0)+1;}
+  r.lastConf=ok?(conf==='guessed'?'guessed':'knew'):'learning';
+  r.last=Date.now(); r.due=Date.now()+(conf==='guessed'?1:SRS_DAYS[r.b])*86400000;
   m[t]=r;
 }
 function cardCounts(){
-  var m=cardsAll(), now=Date.now(), c={total:COACH_G.length,seen:0,mastered:0,learning:0,due:0};
+  var m=cardsAll(), now=Date.now(), c={total:COACH_G.length,seen:0,mastered:0,learning:0,guessed:0,due:0};
   COACH_G.forEach(function(g){
     var r=m[g[0]]; if(!r)return;
     c.seen++; if(r.b>=4)c.mastered++; else c.learning++;
+    if(r.lastConf==='guessed')c.guessed++;
     if(r.due<=now)c.due++;
   });
   return c;
@@ -654,18 +659,20 @@ function fcStart(){
       +'<div class="fc-done-p">Every term is scheduled further out. Come back tomorrow.</div></div>';
     window.scrollTo({top:0,behavior:'smooth'}); return;
   }
-  fcDeck={list:deck,i:0,flipped:false,y:0,n:0};
+  fcDeck={list:deck,i:0,flipped:false,y:0,g:0,n:0};
   con.innerHTML='<div id="fc-wrap"></div>';
   fcPaint(); window.scrollTo({top:0,behavior:'smooth'});
 }
 function fcPaint(){
   var w=document.getElementById('fc-wrap'); if(!w||!fcDeck)return;
   if(fcDeck.i>=fcDeck.list.length){
-    var tot=fcDeck.y+fcDeck.n;
-    w.innerHTML='<div class="fc-done"><div class="fc-done-i">'+(fcDeck.n===0?'&#127942;':'&#128170;')+'</div>'
+    var tot=fcDeck.y+fcDeck.g+fcDeck.n, back=[];
+    if(fcDeck.n)back.push(fcDeck.n+' still learning');
+    if(fcDeck.g)back.push(fcDeck.g+' guessed');
+    w.innerHTML='<div class="fc-done"><div class="fc-done-i">'+(back.length?'&#128170;':'&#127942;')+'</div>'
       +'<div class="fc-done-t">You knew '+fcDeck.y+' of '+tot+'</div>'
-      +'<div class="fc-done-p">'+(fcDeck.n>0
-        ? fcDeck.n+' term'+(fcDeck.n===1?'':'s')+' will come back tomorrow. The rest move further out.'
+      +'<div class="fc-done-p">'+(back.length
+        ? back.join(' and ')+' will be back tomorrow. The rest move further out.'
         : 'Every term moves further out. Nice.')+'</div>'
       +'<button class="fc-again" id="fc-again" type="button">Another round</button></div>';
     var ag=document.getElementById('fc-again'); if(ag)ag.addEventListener('click',fcStart);
@@ -678,22 +685,24 @@ function fcPaint(){
     +(fcDeck.flipped?'<div class="fc-def">'+cEsc(c.def)+'</div>':'<div class="fc-hint">Tap to reveal</div>')
     +'</div>'
     +(fcDeck.flipped?'<div class="fc-actions">'
-      +'<button class="fc-btn fc-no" id="fc-no" type="button">Still learning</button>'
-      +'<button class="fc-btn fc-yes" id="fc-yes" type="button">Got it</button></div>'
-      +'<div class="fc-kbd">1 = still learning &nbsp;&middot;&nbsp; 2 = got it</div>'
+      +'<button class="fc-btn fc-no" id="fc-no" type="button" data-fc-grade="learning">Still learning</button>'
+      +'<button class="fc-btn fc-guess" id="fc-guess" type="button" data-fc-grade="guessed">Guessed it</button>'
+      +'<button class="fc-btn fc-yes" id="fc-yes" type="button" data-fc-grade="known">Knew it</button></div>'
+      +'<div class="fc-kbd">1 = still learning &nbsp;&middot;&nbsp; 2 = guessed it &nbsp;&middot;&nbsp; 3 = knew it</div>'
      :'<div class="fc-kbd">Space or click to reveal</div>');
   document.getElementById('fc-card').addEventListener('click',fcFlip);
   if(fcDeck.flipped){
-    document.getElementById('fc-yes').addEventListener('click',function(){fcGrade(true);});
-    document.getElementById('fc-no').addEventListener('click',function(){fcGrade(false);});
+    document.getElementById('fc-yes').addEventListener('click',function(){fcGrade('known');});
+    document.getElementById('fc-guess').addEventListener('click',function(){fcGrade('guessed');});
+    document.getElementById('fc-no').addEventListener('click',function(){fcGrade('learning');});
   }
 }
 function fcFlip(){ if(fcDeck&&!fcDeck.flipped){fcDeck.flipped=true;fcPaint();} }
-function fcGrade(ok){
+function fcGrade(conf){
   if(!fcDeck)return;
   var c=fcDeck.list[fcDeck.i];
-  cardRecord(c.term,ok);
-  if(ok)fcDeck.y++; else fcDeck.n++;
+  cardRecord(c.term,conf!=='learning',conf);
+  if(conf==='known')fcDeck.y++; else if(conf==='guessed')fcDeck.g++; else fcDeck.n++;
   fcDeck.i++; fcDeck.flipped=false; save(); fcPaint();
 }
 document.addEventListener('keydown',function(e){
@@ -702,8 +711,9 @@ document.addEventListener('keydown',function(e){
   if(t==='TEXTAREA'||t==='INPUT'||t==='SELECT')return;
   if(typeof coachIsOpen==='function'&&coachIsOpen())return;
   if(!fcDeck.flipped&&(e.key===' '||e.key==='Enter')){e.preventDefault();fcFlip();}
-  else if(fcDeck.flipped&&e.key==='1'){e.preventDefault();fcGrade(false);}
-  else if(fcDeck.flipped&&e.key==='2'){e.preventDefault();fcGrade(true);}
+  else if(fcDeck.flipped&&e.key==='1'){e.preventDefault();fcGrade('learning');}
+  else if(fcDeck.flipped&&e.key==='2'){e.preventDefault();fcGrade('guessed');}
+  else if(fcDeck.flipped&&e.key==='3'){e.preventDefault();fcGrade('known');}
 });
 
 function pickFrom(topic){
@@ -1746,6 +1756,7 @@ function progReportText(){
   try{var _cc=cardCounts();if(_cc.seen){
     L.push('');L.push('FLASHCARDS  ('+_cc.total+' key terms)');
     L.push('  Mastered: '+_cc.mastered+'   Learning: '+_cc.learning+'   Untouched: '+(_cc.total-_cc.seen));
+    L.push('  Guessed last try: '+_cc.guessed);
   }}catch(e){}
   var eh=(state.examHistory||[]).slice().reverse();
   L.push('');
