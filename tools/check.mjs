@@ -16,6 +16,7 @@ const steps = [
   ['inliner tests', ['tests/inline-confidence.mjs']],
   ['confidence module tests', ['tests/confidence-module.mjs']],
   ['stats module tests', ['tests/stats-module.mjs']],
+  ['srs orphan sweep', ['tests/srs-prune.mjs']],
   ['store module tests', ['tests/store-module.mjs']],
   ['blueprint module tests', ['tests/blueprint-module.mjs']],
   ['question banks', ['tests/bank-check.mjs']],

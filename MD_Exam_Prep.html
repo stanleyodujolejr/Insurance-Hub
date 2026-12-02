@@ -778,7 +778,10 @@ var IHUB_CONF = (function () {
  * its net `guessed` and `skips`, so the topic totals are their sum over the
  * bank. `apply()` needs the page's question id -> topic map for that, and a
  * save written before this layer existed has its mirrors replaced on the
- * first load. The sync payload still carries both fields.
+ * first load. A record for a question the bank no longer holds is dropped on
+ * load by `prune()`, so the per-question store agrees with the lines that
+ * count it. The sync payload carries neither mirror: it sends the report
+ * text, which is built from them, and `summary.guessed`, the overall count.
  *
  * Everything here takes `state` as its first argument and touches no DOM.
  */
@@ -869,6 +872,23 @@ var IHUB_STATS = (function () {
     return out;
   }
 
+  /* An SRS record is keyed by question id. Once the question leaves the bank
+     the page can never show or schedule it again, and both mirrors already
+     count it toward no topic, but `srsCounts` still counts it in its tracked,
+     mastered, learning and due lines. Drop those records on load.
+
+     Only a full map prunes: no map, or one with no ids, is a page whose bank
+     did not load, and wiping the schedule is worse than a dead record. */
+  function prune(state, topics) {
+    if (!state || !state.srs || typeof state.srs !== 'object') return 0;
+    if (!topics || typeof topics !== 'object' || !Object.keys(topics).length) return 0;
+    var srs = state.srs, removed = 0;
+    Object.keys(srs).forEach(function (id) {
+      if (!Object.prototype.hasOwnProperty.call(topics, id)) { delete srs[id]; removed++; }
+    });
+    return removed;
+  }
+
   /* Write the lifetime numbers from the stored data. The counters are a view,
      never a second record: nothing else may add to them. `topics` is the
      page's question id -> topic map; without it the stored mirrors are left
@@ -952,6 +972,7 @@ var IHUB_STATS = (function () {
     dayKey: dayKey,
     fold: fold,
     mirrors: mirrors,
+    prune: prune,
     apply: apply,
     migrate: migrate,
     trim: trim,
@@ -1555,7 +1576,7 @@ function load(){try{
   }
   const p=r.data;
   if(r.source==='previous')IHUB_STORE.notice('Your last save could not be read','This page loaded the save from one step earlier, so at most the last answer or two are missing.','info');
-  state.total=p.total||0;state.correct=p.correct||0;state.streak=p.streak||0;state.topicScores=p.topicScores||{};state.topicGuessed=(p.topicGuessed&&typeof p.topicGuessed==='object')?p.topicGuessed:{};state.topicSkipped=(p.topicSkipped&&typeof p.topicSkipped==='object')?p.topicSkipped:{};state.confAsked=p.confAsked||0;state.confAnswered=p.confAnswered||0;state.confSkipped=p.confSkipped||0;state.base=(p.base&&typeof p.base==='object')?p.base:null;state.reviewHistory=Array.isArray(p.reviewHistory)?p.reviewHistory:[];state.examHistory=Array.isArray(p.examHistory)?p.examHistory:[];state.srs=(p.srs&&typeof p.srs==='object')?p.srs:{};state.cards=(p.cards&&typeof p.cards==='object')?p.cards:{};state.seenIds={};if(p.seenIds)Object.keys(p.seenIds).forEach(t=>{state.seenIds[t]=new Set(p.seenIds[t]);});try{qidMigrate();}catch(err){}IHUB_STATS.migrate(state);IHUB_STATS.apply(state,qidTopics());}catch(e){}}
+  state.total=p.total||0;state.correct=p.correct||0;state.streak=p.streak||0;state.topicScores=p.topicScores||{};state.topicGuessed=(p.topicGuessed&&typeof p.topicGuessed==='object')?p.topicGuessed:{};state.topicSkipped=(p.topicSkipped&&typeof p.topicSkipped==='object')?p.topicSkipped:{};state.confAsked=p.confAsked||0;state.confAnswered=p.confAnswered||0;state.confSkipped=p.confSkipped||0;state.base=(p.base&&typeof p.base==='object')?p.base:null;state.reviewHistory=Array.isArray(p.reviewHistory)?p.reviewHistory:[];state.examHistory=Array.isArray(p.examHistory)?p.examHistory:[];state.srs=(p.srs&&typeof p.srs==='object')?p.srs:{};state.cards=(p.cards&&typeof p.cards==='object')?p.cards:{};state.seenIds={};if(p.seenIds)Object.keys(p.seenIds).forEach(t=>{state.seenIds[t]=new Set(p.seenIds[t]);});try{qidMigrate();}catch(err){}IHUB_STATS.migrate(state);IHUB_STATS.prune(state,qidTopics());IHUB_STATS.apply(state,qidTopics());}catch(e){}}
 
 const POOLS={},PIDX={},QDB={};
 function initPools(){ALL_TOPICS.forEach(t=>{POOLS[t]=shuffle(BANK.filter(q=>q.topic===t));PIDX[t]=0;});}
