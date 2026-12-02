@@ -1,0 +1,10 @@
+{
+  "note": "Ceilings for tools/answer-tell.mjs --ratchet: the share of questions whose correct option is strictly the longest. New questions may not raise one. Lower them as the content is fixed.",
+  "target": 70,
+  "recorded": "2026-12-02",
+  "pages": {
+    "MD_Exam_Prep.html": 73.75,
+    "VA_Exam_Prep.html": 66.47,
+    "GA_Exam_Prep.html": 72.99
+  }
+}

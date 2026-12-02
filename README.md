@@ -68,6 +68,10 @@ Edit `ihub_blueprint.js`, then rebuild:
 node tools/inline_blueprint.mjs
 ```
 
+## The answer-length ratchet
+
+`tools/answer-tell.mjs` reports how often the correct option is the longest of the four — a cue a student can answer on without knowing the material. `node tools/check.mjs` runs it with `--ratchet`, which fails when a page gets worse than the ceiling in `tools/answer-tell-baseline.json`. Lower a ceiling with `--write-baseline` as questions are rewritten; it refuses to raise one.
+
 ## Before you push
 
 One command runs every check in the repo:
