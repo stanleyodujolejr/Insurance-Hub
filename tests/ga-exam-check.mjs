@@ -524,7 +524,7 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   page.setConfidence('knew', cctx);
   assert.equal(page.srsGet(q).b, 2, 'GA change to knew restores the advance');
   assert.equal(page.srsGet(q).guessed, 0, 'GA change to knew removes the guess count');
-  assert.equal(st.topicGuessed[q.topic], 0, 'GA change to knew clears the topic guess');
+  assert.equal(st.topicGuessed[q.topic] || 0, 0, 'GA change to knew clears the topic guess');
   assert.equal(page.srsGet(q).lastConf, 'knew', 'GA change stores the new confidence');
   page.setConfidence('guessed', cctx);
   assert.equal(page.srsGet(q).b, 1, 'GA change back to guessed undoes the advance');
@@ -575,8 +575,10 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   const highDays = (hr.due - Date.now()) / 86400000;
   assert.ok(highDays >= 0 && highDays <= 1.01, 'GA guessed high box is due within a day, got ' + highDays);
 
+  /* The mirrors are derived from the whole SRS store, so this block starts
+     from an empty one. */
   const fresh = page.__bank[3];
-  delete page.srsAll()[page.qid(fresh)];
+  Object.keys(page.srsAll()).forEach((k) => delete page.srsAll()[k]);
   page.srsRecord(fresh, true);
   const fctx = { q: fresh, prevB: null, id: 'f1', k: 'fz', done: false, ok: true };
   page.GA_SYNC_LIVE = true;
@@ -661,11 +663,14 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   assert.equal(page.document.getElementById('stat-pct').textContent, '100%', 'GA skip releases header Score');
   assert.equal(page.document.getElementById('stat-streak').textContent, 1, 'GA skip releases header Streak');
 
-  /* A wrong answer asks too, holds the header, and releases on Skip. */
+  /* A wrong answer asks too, holds the header, and releases on Skip. The mirrors
+     are derived from the whole SRS store, so this block starts from an empty
+     one and leaves the skip above out of it. */
   const wrongQ = page.__bank[6];
   st.total = 0; st.correct = 0; st.streak = 0;
   st.topicScores = {}; st.topicGuessed = {}; st.topicSkipped = {}; st.confAsked = 0; st.confAnswered = 0; st.confSkipped = 0;
   hist.length = 0;
+  Object.keys(page.srsAll()).forEach((k) => delete page.srsAll()[k]);
   const realAsk = page.askConfidence;
   const asked = [];
   page.askConfidence = function (q, k, id, prevB, picked) { asked.push({ q: q, k: k, picked: picked }); return true; };
@@ -726,14 +731,16 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
   assert.equal(page.document.getElementById('stat-correct').textContent, 1, 'GA abandoning releases the header');
   page.askConfidence = realAsk;
 
-  /* A skipped question stops penalising the student once it is answered and marked known. */
+  /* A skipped question stops penalising the student once it is answered and marked known.
+     The mirrors are derived, so this block starts from an empty SRS store. */
   st.total = 0; st.correct = 0; st.streak = 0;
-  st.topicScores = { [wrongQ.topic]: { total: 1, correct: 1 } };
   st.topicGuessed = {}; st.topicSkipped = { [wrongQ.topic]: 2 }; st.confAsked = 0; st.confAnswered = 0; st.confSkipped = 0;
   hist.length = 0;
+  hist.push({ ...base, id: 'kp', topic: wrongQ.topic, question: wrongQ.question, userAnswer: wrongQ.correct, isCorrect: true, conf: null });
+  Object.keys(page.srsAll()).forEach((k) => delete page.srsAll()[k]);
   page.srsAll()[page.qid(wrongQ)] = { b: 2, seen: 3, missed: 0, due: 0, lastConf: 'knew', skips: 2 };
   page.setConfidence('knew', { q: wrongQ, prevB: 2, id: 'kdec', k: 'kdec', done: false, ok: true, picked: wrongQ.correct });
-  assert.equal(st.topicSkipped[wrongQ.topic], 0, 'GA old skips stop counting when the question is known');
+  assert.equal(st.topicSkipped[wrongQ.topic] || 0, 0, 'GA old skips stop counting when the question is known');
   assert.equal(page.srsGet(wrongQ).skips, 0, 'GA the skip record is cleared');
   assert.equal(page.knownCorrect(wrongQ.topic), 1, 'GA a known answer lifts the skip penalty');
 
@@ -804,8 +811,11 @@ assert.match(page.progReportText(), /Guessed last try: 1/, 'GA the report counts
     });
   }
   const scores = { [tp]: { total: 620, correct: 420 }, [other]: { total: 20, correct: 10 } };
-  page.localStorage.setItem('ga_exam_v1', JSON.stringify({ total: 640, correct: 430, topicScores: scores, reviewHistory: log }));
+  const srs = { [page.qid(page.__bank[0])]: { b: 1, seen: 1, missed: 0, due: 0, guessed: 2, skips: 1 } };
+  page.localStorage.setItem('ga_exam_v1', JSON.stringify({ total: 640, correct: 430, topicScores: scores, reviewHistory: log, topicGuessed: { [tp]: 99 }, topicSkipped: { [tp]: 99 }, srs }));
   page.load();
+  assert.deepEqual(st.topicGuessed, { [tp]: 2 }, 'GA the mirrors come from the per-question records, not the save');
+  assert.deepEqual(st.topicSkipped, { [tp]: 1 }, 'GA the skipped mirror is derived the same way');
   assert.equal(st.total, 640, 'GA a save from before the checkpoint keeps its total');
   assert.equal(st.correct, 430, 'GA a save from before the checkpoint keeps its correct count');
   assert.deepEqual(st.topicScores, scores, 'GA a save from before the checkpoint keeps its topic scores');
@@ -818,6 +828,7 @@ assert.match(page.progReportText(), /Guessed last try: 1/, 'GA the report counts
 
   page.save();
   const written = JSON.parse(page.localStorage.getItem('ga_exam_v1'));
+  assert.deepEqual(written.topicGuessed, { [tp]: 2 }, 'GA the derived mirror is what is saved');
   assert.equal(written.base && written.base.n, 600, 'GA the checkpoint is saved on the next save');
   assert.equal(written.reviewHistory.length, 40, 'GA the log is saved as it was');
   page.load();

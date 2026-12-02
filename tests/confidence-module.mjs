@@ -57,7 +57,7 @@ assert.equal(CONF.choose(state, ctx1, 'guessed', null, env(srs)), 'guessed');
 assert.equal(srs.q1.b, 2, 'a guess keeps the current box');
 assert.equal(srs.q1.guessed, 1, 'the guess is counted on the question');
 assert.equal(srs.q1.lastConf, 'guessed');
-assert.equal(state.topicGuessed.T, 1, 'the guess is counted on the topic');
+assert.deepEqual(state.topicGuessed, {}, 'the topic mirror is left to IHUB_STATS');
 assert.equal(state.confAnswered, 1);
 assert.equal(entry.conf, 'guessed', 'the review entry carries the choice');
 assert.ok(srs.q1.due - Date.now() <= day + 100, 'a guess returns within a day');
@@ -71,7 +71,6 @@ assert.equal(state.confAnswered, 1);
 assert.equal(CONF.choose(state, ctx1, 'knew', 'guessed', env(srs)), 'knew');
 assert.equal(srs.q1.b, 3, 'knew restores the advance the answer earned');
 assert.equal(srs.q1.guessed, 0, 'the guess stops counting');
-assert.equal(state.topicGuessed.T, 0);
 assert.equal(srs.q1.lastConf, 'knew');
 assert.equal(entry.conf, 'knew');
 
@@ -82,8 +81,8 @@ state.topicGuessed = { T: 1 };
 state.reviewHistory = [{ id: 8 }];
 CONF.choose(state, { id: 8, ok: true, q: { question: 'q2', topic: 'T' }, prevB: 2 }, 'knew', null, env(srs2));
 assert.equal(srs2.q2.lastConf, 'knew');
-assert.equal(srs2.q2.guessed, 0);
-assert.equal(state.topicGuessed.T, 0);
+assert.equal(srs2.q2.guessed, 0, 'the old guess is lifted from the record');
+assert.deepEqual(state.topicGuessed, { T: 1 }, 'the layer does not write the mirror');
 
 /* A missing previous box is treated as box zero rather than NaN. */
 state = blank();
@@ -110,8 +109,8 @@ state.reviewHistory = [entry5];
 const ctx5 = { id: 10, ok: true, q: { question: 'q5', topic: 'T' }, prevB: 2 };
 CONF.skip(state, ctx5, true, env(srs5));
 assert.equal(state.confSkipped, 1);
-assert.equal(state.topicSkipped.T, 1);
-assert.equal(srs5.q5.skips, 1);
+assert.deepEqual(state.topicSkipped, {}, 'the skip mirror is left to IHUB_STATS');
+assert.equal(srs5.q5.skips, 1, 'the skip is counted on the record');
 assert.equal(srs5.q5.b, 2);
 assert.equal(srs5.q5.lastConf, 'skipped');
 assert.equal(entry5.conf, 'skipped');
@@ -129,7 +128,7 @@ state = blank();
 const srs6 = {};
 CONF.skip(state, { id: 11, ok: false, q: { question: 'q6', topic: 'T' }, prevB: null }, true, env(srs6));
 assert.equal(state.confSkipped, 1);
-assert.equal(state.topicSkipped.T, undefined);
+assert.deepEqual(state.topicSkipped, {}, 'a skipped miss records no skip');
 assert.deepEqual(Object.keys(srs6), []);
 
 /* The abandon pass skips only the entries still pending and unreserved. */
@@ -181,5 +180,9 @@ assert.equal(CONF.TEXT.note('guessed', true), 'Marked guessed. It comes back on 
 assert.equal(CONF.TEXT.note('guessed', false), 'Marked guessed.');
 assert.equal(CONF.TEXT.note('knew', true), 'Marked as known.');
 assert.equal(CONF.TEXT.note('knew', false), 'Marked as known, but it stays on your review list.');
+
+/* The mirrors are derived, so this module must never write them again. */
+assert.equal(/topicGuessed\s*\[/.test(source), false, 'the module does not count guesses by topic');
+assert.equal(/topicSkipped\s*\[/.test(source), false, 'the module does not count skips by topic');
 
 console.log('confidence-module: ok');

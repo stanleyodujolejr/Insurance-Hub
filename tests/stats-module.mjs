@@ -19,7 +19,7 @@ const sandbox = { console };
 vm.runInNewContext(source, sandbox, { filename: 'ihub_stats.js' });
 const STATS = sandbox.IHUB_STATS;
 
-for (const name of ['blankBase', 'dayKey', 'fold', 'apply', 'migrate', 'trim', 'days']) {
+for (const name of ['blankBase', 'dayKey', 'fold', 'mirrors', 'apply', 'migrate', 'trim', 'days']) {
   assert.equal(typeof STATS[name], 'function', `module exposes ${name}`);
 }
 assert.equal(STATS.LIMIT, 500, 'the log keeps its 500 entries');
@@ -103,18 +103,42 @@ const snapshot = JSON.stringify({ total: trimmed.total, correct: trimmed.correct
 STATS.apply(trimmed);
 assert.equal(JSON.stringify({ total: trimmed.total, correct: trimmed.correct, topicScores: trimmed.topicScores, base: trimmed.base }), snapshot, 'a second fold changes nothing');
 
-/* The mirrors and the streak are not this layer's business. */
+/* The mirrors are the sum of the per-question records, and the streak and the
+   prompt counters are not this layer's business. */
+const qtopics = { q1: 'T', q2: 'T', q3: 'U' };
+assert.deepEqual(
+  STATS.mirrors({ q1: { guessed: 2, skips: 1 }, q2: { guessed: 1 }, q3: {}, orphan: { guessed: 4, skips: 4 }, junk: null }, qtopics),
+  { guessed: { T: 3 }, skipped: { T: 1 } },
+  'a guess and a skip are summed per topic and an orphaned question counts nowhere'
+);
+assert.deepEqual(STATS.mirrors({ q1: { guessed: 'two' } }, qtopics), { guessed: {}, skipped: {} }, 'junk counts never reach the mirrors');
+assert.deepEqual(STATS.mirrors(null, qtopics), { guessed: {}, skipped: {} }, 'a profile with no records has no mirrors');
+assert.deepEqual(STATS.mirrors({ q1: { guessed: 2 } }, (id) => qtopics[id]), { guessed: { T: 2 }, skipped: {} }, 'a lookup function works too');
+
 s = blank();
 s.streak = 4;
-s.topicGuessed = { A: 2 };
-s.topicSkipped = { A: 1 };
 s.confAsked = 9;
+s.topicGuessed = { T: 9, A: 2 };
+s.topicSkipped = { A: 1 };
+s.srs = { q1: { guessed: 2, skips: 1 }, q2: { guessed: 1 } };
 s.reviewHistory = [{ topic: 'A', isCorrect: true, ts: start }];
-STATS.apply(s);
+STATS.apply(s, qtopics);
 assert.equal(s.streak, 4);
-assert.deepEqual(s.topicGuessed, { A: 2 });
-assert.deepEqual(s.topicSkipped, { A: 1 });
 assert.equal(s.confAsked, 9);
+assert.deepEqual(s.topicGuessed, { T: 3 }, 'a drifted mirror is replaced by the records');
+assert.deepEqual(s.topicSkipped, { T: 1 });
+const derived = JSON.stringify({ g: s.topicGuessed, k: s.topicSkipped });
+STATS.apply(s, qtopics);
+assert.equal(JSON.stringify({ g: s.topicGuessed, k: s.topicSkipped }), derived, 'a second fold leaves the mirrors alone');
+
+/* Asked for the counters alone, the fold leaves the stored mirrors untouched. */
+s.topicGuessed = { T: 7 };
+s.topicSkipped = { T: 5 };
+STATS.apply(s);
+assert.deepEqual(s.topicGuessed, { T: 7 });
+assert.deepEqual(s.topicSkipped, { T: 5 });
+s.topicGuessed = {};
+s.topicSkipped = {};
 
 /* Migration from a save written before the checkpoint existed reproduces its
    counters exactly, including a topic the trimmed log no longer holds. */
@@ -173,8 +197,12 @@ for (const page of PAGES) {
   assert.match(html, /IHUB_STATS\.trim\(state\);/, `${page} trims through the layer`);
   assert.match(html, /base:state\.base/, `${page} saves the checkpoint`);
   assert.match(html, /IHUB_STATS\.migrate\(state\);/, `${page} migrates the checkpoint`);
-  assert.equal((html.match(/IHUB_STATS\.apply\(state\);/g) || []).length >= 2, true, `${page} applies the fold on load and on every answer`);
-  assert.ok(html.indexOf('/* BEGIN ihub_stats.js') < html.indexOf('IHUB_STATS.apply(state);'), `${page} defines the layer before it uses it`);
+  assert.match(html, /IHUB_STATS\.apply\(state,qidTopics\(\)\);/, `${page} applies the fold with the question topics`);
+  assert.match(html, /function qidTopics\(/, `${page} maps a question id to its topic`);
+  assert.equal((html.match(/IHUB_STATS\.apply\(state,qidTopics\(\)\);/g) || []).length >= 3, true, `${page} applies the fold on load, on every answer and on every repaint`);
+  assert.equal(/state\.topicGuessed\[[^\]]+\]\s*(=[^=]|\+\+|--|-=|\+=)/.test(html), false, `${page} never counts guesses by hand`);
+  assert.equal(/state\.topicSkipped\[[^\]]+\]\s*(=[^=]|\+\+|--|-=|\+=)/.test(html), false, `${page} never counts skips by hand`);
+  assert.ok(html.indexOf('/* BEGIN ihub_stats.js') < html.indexOf('IHUB_STATS.apply(state,qidTopics());'), `${page} defines the layer before it uses it`);
 }
 
 assert.deepEqual(

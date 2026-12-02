@@ -14,6 +14,13 @@
  * they cannot drift from the log, the log can be trimmed without losing the
  * lifetime totals, and one test can prove it. `apply()` is the only writer.
  *
+ * The two guess mirrors, `state.topicGuessed` and `state.topicSkipped`, are
+ * derived the same way but from `state.srs`: each question's own record holds
+ * its net `guessed` and `skips`, so the topic totals are their sum over the
+ * bank. `apply()` needs the page's question id -> topic map for that, and a
+ * save written before this layer existed has its mirrors replaced on the
+ * first load. The sync payload still carries both fields.
+ *
  * Everything here takes `state` as its first argument and touches no DOM.
  */
 var IHUB_STATS = (function () {
@@ -78,9 +85,36 @@ var IHUB_STATS = (function () {
     return out;
   }
 
+  function topicOf(topics, id) {
+    var tp = (typeof topics === 'function') ? topics(id) : (topics ? topics[id] : '');
+    return typeof tp === 'string' ? tp : '';
+  }
+
+  /* The guess and skip mirrors, summed from the per-question records. A record
+     already holds its net count - `choose` lifts a guess or a skip when the
+     question is later known - so nothing here has to know about confidence.
+     An id the bank no longer holds is an orphan: the question is gone, so it
+     counts toward no topic. */
+  function mirrors(srs, topics) {
+    var out = { guessed: {}, skipped: {} };
+    var m = (srs && typeof srs === 'object') ? srs : {};
+    Object.keys(m).forEach(function (id) {
+      var r = m[id];
+      if (!r || typeof r !== 'object') return;
+      var tp = topicOf(topics, id);
+      if (!tp) return;
+      var g = num(r.guessed), k = num(r.skips);
+      if (g) out.guessed[tp] = (out.guessed[tp] || 0) + g;
+      if (k) out.skipped[tp] = (out.skipped[tp] || 0) + k;
+    });
+    return out;
+  }
+
   /* Write the lifetime numbers from the stored data. The counters are a view,
-     never a second record: nothing else may add to them. */
-  function apply(state) {
+     never a second record: nothing else may add to them. `topics` is the
+     page's question id -> topic map; without it the stored mirrors are left
+     as they are, which is what a caller that only wants the fold passes. */
+  function apply(state, topics) {
     if (!state) return state;
     var f = fold(baseOf(state), state.reviewHistory);
     state.total = f.n;
@@ -91,6 +125,11 @@ var IHUB_STATS = (function () {
       if (s.n > 0) scores[tp] = { total: s.n, correct: s.c };
     });
     state.topicScores = scores;
+    if (topics) {
+      var m = mirrors(state.srs, topics);
+      state.topicGuessed = m.guessed;
+      state.topicSkipped = m.skipped;
+    }
     return state;
   }
 
@@ -153,6 +192,7 @@ var IHUB_STATS = (function () {
     blankBase: blankBase,
     dayKey: dayKey,
     fold: fold,
+    mirrors: mirrors,
     apply: apply,
     migrate: migrate,
     trim: trim,
