@@ -31,41 +31,87 @@ function doPost(e) {
   lock.waitLock(10000);
   try {
     var p = JSON.parse(e.postData.contents);
-    var name = String(p.name || '').trim().slice(0, 60);
-    var st = String(p.state || '');
-    if (!name || (st !== 'MD' && st !== 'VA' && st !== 'GA')) return out({ ok: false, error: 'bad payload' });
-    var team = teamClean(p.team);
-    var s = p.summary || {}, res = p.result || {};
-    if (!(res.examTaken && (res.examResult === 'Passed' || res.examResult === 'Failed'))) res = {};   // only a real result counts
-    var rec = {
-      'Received': new Date(), 'Name': name, 'State': st, 'Team': team,
-      'Exam type': String(s.track || '').slice(0, 30),
-      'Answered': num(s.answered), 'Accuracy %': num(s.accuracy), 'Answered 7d': num(s.answered7d),
-      'Days studied': num(s.daysStudied), 'Last studied': s.lastStudied ? new Date(s.lastStudied) : '',
-      'Mastered': num(s.mastered), 'Learning': num(s.learning), 'Struggling': num(s.struggling),
-      'Due now': num(s.due), 'Mock exams': num(s.mocks), 'Last mock %': num(s.lastMock),
-      'Best mock %': num(s.bestMock), 'Weakest domain': String(s.weakest || '').slice(0, 120),
-      'Flashcards mastered': num(s.cardsMastered),
-      'Exam date': s.examDate ? String(s.examDate).slice(0, 10) : '', 'Days left': num(s.daysLeft),
-      'Readiness %': num(s.readiness), 'Needed per day': num(s.perDay), 'Sessions 7d': num(s.sessions7d),
-      'Guessed 7d': num(s.guessed7d), 'Guess rate 7d %': num(s.guessedRate7d), 'Ambiguous': num(s.ambiguous),
-      'Coach connected': s.coach === true ? 'yes' : s.coach === false ? 'no' : '',
-      'Exam result': res.examResult || '', 'Exam score %': num(res.examScore),
-      'Exam taken': res.examTaken ? String(res.examTaken).slice(0, 10) : '', 'Readiness at exam': num(res.readinessAtExam),
-      'Report': oneLine(p.report).slice(0, 20000)
-    };
-    var log = sheet('Log');
-    log.appendRow(rowFor(log, rec));
-    upsertLatest(rec);
-    if (res.examResult) upsertResult(name, st, team, res);
-    tidyRows();
-    var t = team ? teamByCode(team) : null;
-    return out({ ok: true, lead: t ? t.leader : '' });
+    var denied = authProblem(p);
+    if (denied) return out({ ok: false, error: denied });
+    if (String(p.op || '') === 'delete') return out(deletePerson(p));
+    return out(storeReport(p));
   } catch (err) {
     return out({ ok: false, error: String(err) });
   } finally {
     lock.releaseLock();
   }
+}
+
+/* The web app is deployed to Anyone, so the only thing between a stranger and
+   a student's row is the sync key. It is optional: with no SYNC_TOKEN set the
+   script behaves as before, which is what an unconfigured deployment and
+   testGeorgiaRow use. Set it in Project Settings > Script properties, and the
+   links the Teams tab writes carry it as ?k=. */
+function authProblem(p) {
+  var need = String(PropertiesService.getScriptProperties().getProperty('SYNC_TOKEN') || '').trim();
+  if (!need) return '';
+  if (String(p.token || '').trim() !== need) return 'unauthorized';
+  return '';
+}
+
+/* Removes every row for one person, matched the way the Sheet addresses them:
+   Name + State + Team. A namesake on another team keeps their rows, and only a
+   person who knows the name and the team code can ask for the removal. Returns
+   how many rows went, so the page can say whether there was anything to remove. */
+function deletePerson(p) {
+  var name = String(p.name || '').trim().slice(0, 60);
+  var st = String(p.state || '');
+  if (!name || (st !== 'MD' && st !== 'VA' && st !== 'GA')) return { ok: false, error: 'bad payload' };
+  var team = teamClean(p.team), removed = 0;
+  [['Latest', HEADERS], ['Results', RESULT_HEADERS], ['Log', HEADERS]].forEach(function (pair) {
+    var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(pair[0]);
+    if (!sh) return;
+    var v = sh.getDataRange().getValues();
+    if (!v.length) return;
+    var h = v[0].map(String), iN = h.indexOf('Name'), iS = h.indexOf('State'), iG = h.indexOf('Team');
+    if (iN < 0 || iS < 0 || iG < 0) return;
+    for (var i = v.length - 1; i >= 1; i--) {
+      if (String(v[i][iN]).toLowerCase() === name.toLowerCase() && v[i][iS] === st && teamClean(v[i][iG]) === team) {
+        sh.deleteRow(i + 1); removed++;
+      }
+    }
+  });
+  return { ok: true, removed: removed };
+}
+
+/* Rows are written BY HEADER NAME, and missing headers are appended to row 1,
+   so adding a field never shifts or breaks a Sheet created by an older version. */
+function storeReport(p) {
+  var name = String(p.name || '').trim().slice(0, 60);
+  var st = String(p.state || '');
+  if (!name || (st !== 'MD' && st !== 'VA' && st !== 'GA')) return { ok: false, error: 'bad payload' };
+  var team = teamClean(p.team);
+  var s = p.summary || {}, res = p.result || {};
+  if (!(res.examTaken && (res.examResult === 'Passed' || res.examResult === 'Failed'))) res = {};   // only a real result counts
+  var rec = {
+    'Received': new Date(), 'Name': name, 'State': st, 'Team': team,
+    'Exam type': String(s.track || '').slice(0, 30),
+    'Answered': num(s.answered), 'Accuracy %': num(s.accuracy), 'Answered 7d': num(s.answered7d),
+    'Days studied': num(s.daysStudied), 'Last studied': s.lastStudied ? new Date(s.lastStudied) : '',
+    'Mastered': num(s.mastered), 'Learning': num(s.learning), 'Struggling': num(s.struggling),
+    'Due now': num(s.due), 'Mock exams': num(s.mocks), 'Last mock %': num(s.lastMock),
+    'Best mock %': num(s.bestMock), 'Weakest domain': String(s.weakest || '').slice(0, 120),
+    'Flashcards mastered': num(s.cardsMastered),
+    'Exam date': s.examDate ? String(s.examDate).slice(0, 10) : '', 'Days left': num(s.daysLeft),
+    'Readiness %': num(s.readiness), 'Needed per day': num(s.perDay), 'Sessions 7d': num(s.sessions7d),
+    'Guessed 7d': num(s.guessed7d), 'Guess rate 7d %': num(s.guessedRate7d), 'Ambiguous': num(s.ambiguous),
+    'Coach connected': s.coach === true ? 'yes' : s.coach === false ? 'no' : '',
+    'Exam result': res.examResult || '', 'Exam score %': num(res.examScore),
+    'Exam taken': res.examTaken ? String(res.examTaken).slice(0, 10) : '', 'Readiness at exam': num(res.readinessAtExam),
+    'Report': oneLine(p.report).slice(0, 20000)
+  };
+  var log = sheet('Log');
+  log.appendRow(rowFor(log, rec));
+  upsertLatest(rec);
+  if (res.examResult) upsertResult(name, st, team, res);
+  tidyRows();
+  var t = team ? teamByCode(team) : null;
+  return { ok: true, lead: t ? t.leader : '' };
 }
 
 function doGet() { return out({ ok: true, service: 'insurance-hub-sync' }); }
@@ -343,11 +389,12 @@ function sameWho(a, b) {
 function teamClean(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30); }
 /* Reads the Teams tab and fills any empty Link cell, so the sheet hands you the link to send. */
 function teams() {
+  var syncKey = String(PropertiesService.getScriptProperties().getProperty('SYNC_TOKEN') || '').trim();
   var sh = sheet('Teams', TEAM_HEADERS), h = headerOf(sh, TEAM_HEADERS), v = sh.getDataRange().getValues(), list = [];
   var iC = h.indexOf('Code'), iL = h.indexOf('Leader'), iE = h.indexOf('Email'), iK = h.indexOf('Link');
   for (var i = 1; i < v.length; i++) {
     var code = teamClean(v[i][iC]); if (!code) continue;
-    var link = SITE + '?team=' + code;
+    var link = SITE + '?team=' + code + (syncKey ? '&k=' + encodeURIComponent(syncKey) : '');
     if (String(v[i][iK] || '') !== link) sh.getRange(i + 1, iK + 1, 1, 1).setValues([[link]]);
     list.push({ code: code, leader: String(v[i][iL] || '').trim(), email: String(v[i][iE] || '').trim(), link: link });
   }

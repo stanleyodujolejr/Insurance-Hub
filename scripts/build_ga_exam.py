@@ -493,24 +493,6 @@ def main():
             "var SYNC_GAP=5*60000;",
         ),
         (
-            "function syncSend(force){\n  var c=syncCfg();\n  if(!c.on||!c.name||!IHUB_SYNC_URL)return;",
-            "function syncSend(force){\n  var c=syncCfg();\n  if(!GA_SYNC_LIVE)return;\n  if(!c.on||!c.name||!IHUB_SYNC_URL)return;",
-        ),
-        (
-            "function syncBeacon(){\n  var c=syncCfg();\n  if(!c.on||!c.name||!IHUB_SYNC_URL||!navigator.sendBeacon)return;",
-            "function syncBeacon(){\n  if(!GA_SYNC_LIVE)return;\n  var c=syncCfg();\n  if(!c.on||!c.name||!IHUB_SYNC_URL||!navigator.sendBeacon)return;",
-        ),
-        (
-            "function syncPaint(){\n  var el=document.getElementById('sync-box'); if(!el)return;\n  var c=syncCfg();",
-            "function syncPaint(){\n  var el=document.getElementById('sync-box'); if(!el)return;\n"
-            "  if(!GA_SYNC_LIVE){\n"
-            "    el.innerHTML='<div class=\"sync-t\">Auto-send to your team lead</div>'\n"
-            "      +'<div class=\"sync-s\">Team sending isn\\'t switched on yet.</div>';\n"
-            "    return;\n"
-            "  }\n"
-            "  var c=syncCfg();",
-        ),
-        (
             "Only the numbers in this report are sent. No answers, no personal info beyond the name you type.",
             "Your name and your progress report are sent. No answers are sent.",
         ),

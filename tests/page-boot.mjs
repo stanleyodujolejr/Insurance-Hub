@@ -16,7 +16,7 @@ export function scriptsOf(html) {
   return [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 }
 
-export function bootPage(html, label) {
+export function bootPage(html, label, options = {}) {
   function el(id) {
     return {
       style: {}, dataset: {}, className: '', innerHTML: '', textContent: '',
@@ -52,7 +52,7 @@ export function bootPage(html, label) {
       body: el(), readyState: 'complete', visibilityState: 'visible'
     },
     navigator: { sendBeacon() { return false; }, clipboard: { writeText() { return Promise.resolve(); } } },
-    location: { search: '', href: 'https://example.test/page.html', hash: '' },
+    location: { search: options.search || '', href: 'https://example.test/page.html', hash: '' },
     fetch() { throw new Error('fetch is not available in the page harness'); },
     setTimeout() { return 0; }, clearTimeout() {}, clearInterval() {}, setInterval() { return 0; },
     confirm() { return false; }, alert() {}, prompt() { return null; },

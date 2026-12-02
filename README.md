@@ -56,6 +56,18 @@ Edit `ihub_store.js`, never the copy in a page, then rebuild:
 node tools/inline_store.mjs
 ```
 
+## The progress send
+
+Auto-send is opt-in per device and posts to the Apps Script in `apps-script/live/`, which is deployed to **Anyone**. Three guards now sit on that path.
+
+The key: set `SYNC_TOKEN` in the Apps Script's **Project Settings → Script properties** and the script refuses any post whose `token` does not match. The Teams tab writes that key into every link it hands out (`?team=<code>&k=<key>`), and the page keeps it and sends it back. With no `SYNC_TOKEN` set the script behaves as before, so an unconfigured deployment keeps working.
+
+Setting the key, or changing it, invalidates every team link already handed out: a link with no key or with the old one is refused, and a device that keeps the old key keeps failing until it opens a fresh link from the Teams tab. Set the key before handing links out, and re-send them after any change. Removing the property goes back to accepting posts without a key.
+
+Delete: the page's sync box has **Delete from sheet**, which posts `op: 'delete'` with the name, state, team and key. The script removes that person's rows from `Latest`, `Results` and `Log`, matched on all three so a namesake on another team is left alone. The page turns auto-send off once the Sheet confirms, and the progress on the device is not touched.
+
+Retry: a failed send is kept as pending, with the try count and the next try time stored next to the opt-in. Tries back off 1, 4 and 16 minutes, then an hour, and happen on the next study session, when the tab becomes visible again, or when the browser comes back online. A refusal (a wrong key, a bad payload) is not retried: the same body would be refused again, so it is shown and dropped. `tests/sync-hardening.mjs` runs all three guards against all three pages.
+
 ## Practice follows the exam blueprint
 
 `ihub_blueprint.js` allocates a practice set's seats across the official weights in `OUTLINE_WEIGHTS` instead of drawing topics uniformly: Insurance Regulation is 30% of the Maryland exam, so it is 30% of a random-mix set. `plan()` does the allocation (largest remainder, skipping domains with no questions) and `pick()` turns it into questions without duplicates, redistributing any shortfall. Topic, weak-area and due-for-review modes keep their own selection.

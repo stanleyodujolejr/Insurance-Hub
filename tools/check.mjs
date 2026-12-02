@@ -22,6 +22,7 @@ const steps = [
   ['answer-length ratchet', ['tools/answer-tell.mjs', '--ratchet']],
   ['offline assets', ['tests/offline-check.mjs']],
   ['sync payload', ['tests/sync-payload.mjs']],
+  ['sync hardening', ['tests/sync-hardening.mjs']],
   ['MD and VA page suite', ['tests/md-va-exam-check.mjs']],
   ['GA page suite', ['tests/ga-exam-check.mjs']]
 ];
