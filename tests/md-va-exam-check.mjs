@@ -281,8 +281,8 @@ function checkTrackPools(bank, def) {
 const md = boot(mdHtml, 'MD');
 const va = boot(vaHtml, 'VA');
 
-assert.equal(md.__bank.length, 296);
-assert.equal(va.__bank.length, 367);
+assert.equal(md.__bank.length, 320);
+assert.equal(va.__bank.length, 391);
 checkBank(md.__bank, 'MD');
 checkBank(va.__bank, 'VA');
 checkQids(md);

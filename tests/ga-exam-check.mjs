@@ -162,7 +162,7 @@ assert.equal(page.COACH_STATE, 'GA');
 assert.equal(page.GA_SYNC_OFF, undefined);
 assert.equal(page.GA_SYNC_LIVE, true);
 assert.equal(page.IHUB_SYNC_URL, mdSyncUrl);
-assert.equal(page.__bank.length, 559);
+assert.equal(page.__bank.length, 571);
 assert.equal(page.__fetches(), 0);
 page.syncSend(true);
 page.syncBeacon();
@@ -237,7 +237,7 @@ for (const q of page.__bank) {
   assert.ok('ABCD'.includes(q.correct));
 }
 const originals = page.__bank.filter((q) => q.provenance === 'original-georgia');
-assert.equal(originals.length, 72);
+assert.equal(originals.length, 84);
 assert.ok(originals.filter((q) => q.topic.startsWith('Georgia laws common')).length >= 27);
 assert.ok(originals.filter((q) => q.topic.startsWith('Georgia rules for life')).length >= 7);
 assert.ok(originals.filter((q) => q.topic.startsWith('Georgia rules for accident')).length >= 7);
@@ -386,7 +386,7 @@ assert.match(keyPerson.options.A, /Key person disability/);
 const chapter30 = page.__bank.find((q) => q.question.includes('end of Chapter 33-30'));
 assert.equal(chapter30.correct, 'A');
 assert.match(chapter30.options.A, /33-30-28 and 33-30-29 have no enacted text/);
-assert.equal(page.__bank.length, 559);
+assert.equal(page.__bank.length, 571);
 
 assert.equal(/length:\s*140|__finalLen=140|\|\|140|140 q/.test(gaHtml), false);
 assert.match(gaHtml, /Half-length practice exam/);
