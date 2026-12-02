@@ -19,6 +19,7 @@ const steps = [
   ['store module tests', ['tests/store-module.mjs']],
   ['blueprint module tests', ['tests/blueprint-module.mjs']],
   ['question banks', ['tests/bank-check.mjs']],
+  ['answer-length ratchet', ['tools/answer-tell.mjs', '--ratchet']],
   ['offline assets', ['tests/offline-check.mjs']],
   ['sync payload', ['tests/sync-payload.mjs']],
   ['MD and VA page suite', ['tests/md-va-exam-check.mjs']],
