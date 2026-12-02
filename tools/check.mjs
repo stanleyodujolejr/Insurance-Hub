@@ -11,9 +11,11 @@ import { spawnSync } from 'node:child_process';
 const steps = [
   ['inline confidence copies', ['tools/inline_confidence.mjs', '--check']],
   ['inline stats copies', ['tools/inline_stats.mjs', '--check']],
+  ['inline store copies', ['tools/inline_store.mjs', '--check']],
   ['inliner tests', ['tests/inline-confidence.mjs']],
   ['confidence module tests', ['tests/confidence-module.mjs']],
   ['stats module tests', ['tests/stats-module.mjs']],
+  ['store module tests', ['tests/store-module.mjs']],
   ['question banks', ['tests/bank-check.mjs']],
   ['offline assets', ['tests/offline-check.mjs']],
   ['sync payload', ['tests/sync-payload.mjs']],

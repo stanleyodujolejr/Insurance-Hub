@@ -44,6 +44,18 @@ node tools/inline_stats.mjs
 
 `node tools/check.mjs` fails when a copy has drifted and when a page counts answers by hand again.
 
+## The save, and the backup
+
+`ihub_store.js` is the only code that writes a page's save. A write keeps the copy it replaces in a second slot (`<key>:prev`), a read falls back to that slot when the main one will not parse, and a save that cannot be read at all is left untouched: the page stops writing and says so instead of overwriting it. Starting up no longer deletes a save when a step throws.
+
+A failed write is shown to the student rather than swallowed. The Report tab has **Download backup** and **Restore backup** — a JSON file that can move a save between devices. Restoring asks before replacing anything, and the save it replaces stays in the previous slot.
+
+Edit `ihub_store.js`, never the copy in a page, then rebuild:
+
+```
+node tools/inline_store.mjs
+```
+
 ## Before you push
 
 One command runs every check in the repo:
