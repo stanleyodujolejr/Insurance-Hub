@@ -34,7 +34,7 @@ What the three exam pages count over a lifetime - questions answered, answers ri
 
 The same call derives the confidence mirrors: `state.topicGuessed` and `state.topicSkipped` are the sum of the `guessed` and `skips` each `state.srs` record already carries, over the page's question-id-to-topic map (`qidTopics()`, built once from `BANK`). A record whose question is no longer in the bank counts toward no topic. The prompt counters (`confAsked`, `confAnswered`, `confSkipped`) are still updated as answers happen, because they count interactions rather than answers.
 
-A profile saved before the mirrors were derived gets them replaced on its first load, so its "Guessed right" and "Skipped" lines can move once, to what the per-question records actually hold. The sync payload still carries both fields.
+A profile saved before the mirrors were derived gets them replaced on its first load, so its "Guessed right" line and its known accuracy can move once, to what the per-question records actually hold. The sync payload carries neither map: the report text it sends is built from the derived mirrors, and its summary carries only the overall guessed count as `guessed`.
 
 Like the confidence layer, each page carries a generated copy inline between a `BEGIN ihub_stats.js` and an `END ihub_stats.js` marker comment. Edit `ihub_stats.js`, never the copy in a page, then rebuild:
 
