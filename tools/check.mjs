@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+/**
+ * Every local check in one command. Run this before pushing; the pre-push hook
+ * in tools/hooks calls it. The first failure stops the run and keeps its exit
+ * code, so the output points at the step that broke.
+ *
+ *   node tools/check.mjs
+ */
+import { spawnSync } from 'node:child_process';
+
+const steps = [
+  ['inline confidence copies', ['tools/inline_confidence.mjs', '--check']],
+  ['inliner tests', ['tests/inline-confidence.mjs']],
+  ['confidence module tests', ['tests/confidence-module.mjs']],
+  ['question banks', ['tests/bank-check.mjs']],
+  ['offline assets', ['tests/offline-check.mjs']],
+  ['MD and VA page suite', ['tests/md-va-exam-check.mjs']],
+  ['GA page suite', ['tests/ga-exam-check.mjs']]
+];
+
+for (const [label, args] of steps) {
+  const result = spawnSync(process.execPath, args, { stdio: 'inherit' });
+  if (result.status !== 0) {
+    console.error(`\ncheck failed: ${label}`);
+    process.exit(result.status ?? 1);
+  }
+}
+
+console.log('\nall checks passed');

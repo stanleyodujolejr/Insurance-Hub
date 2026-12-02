@@ -6,6 +6,7 @@ import fs from 'fs';
 import vm from 'vm';
 import assert from 'assert';
 import { spawnSync } from 'node:child_process';
+import { confidenceSource, assertInlinedConfidence } from './confidence-source.mjs';
 
 const root = new URL('..', import.meta.url);
 const read = (name) => fs.readFileSync(new URL(name, root), 'utf8');
@@ -23,6 +24,7 @@ for (const [name, html] of [['GA', gaHtml], ['index', indexHtml]]) {
   });
 }
 
+assertInlinedConfidence('GA', gaHtml);
 assert.equal(gaHtml.includes('script.google.com'), true);
 assert.equal(gaHtml.includes("const SK='ga_exam_v1'"), true);
 assert.equal(gaHtml.includes("var COACH_STATE='GA'"), true);
@@ -62,11 +64,12 @@ assert.match(gaHtml, /viewport-fit=cover/, 'GA viewport-fit cover');
 assert.equal(/maximum-scale/.test(gaHtml), false, 'GA allows pinch zoom');
 assert.match(gaHtml, /safe-area-inset-bottom/, 'GA safe-area padding');
 assert.match(gaHtml, /prefers-reduced-motion/, 'GA reduced motion respected');
-assert.match(gaHtml, /aria-label','Did you know this answer or guess\?'/, 'GA prompt group label');
+assert.match(gaHtml, /aria-label',IHUB_CONF\.TEXT\.ariaLabel/, 'GA prompt group label');
+assert.match(confidenceSource, /ariaLabel: 'Did you know this answer or guess\?'/, 'GA prompt label text');
 assert.match(gaHtml, /note.setAttribute\('role','status'\)/, 'GA note status');
 assert.match(gaHtml, /Practice misconceptions/, 'GA misconceptions button');
 assert.match(gaHtml, /if\(picked&&!isC\)/, 'GA mock records misses only');
-assert.match(gaHtml, /Math\.min\(SRS_DAYS\[[a-z.]+\],1\)/, 'GA guessed due within a day');
+assert.match(confidenceSource, /Math\.min\(env\.days\[base\], ?1\)/, 'GA guessed due within a day');
 assert.match(gaHtml, /Guessed this week: /, 'GA weekly guess line');
 assert.match(gaHtml, /AMBIGUOUS QUESTIONS/, 'GA ambiguous question list');
 assert.match(gaHtml, /conf-change/, 'GA confidence change button');
