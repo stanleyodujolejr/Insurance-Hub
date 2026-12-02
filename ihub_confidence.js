@@ -107,7 +107,7 @@ var IHUB_CONF = (function () {
     if (!prev) state.confAnswered = (state.confAnswered || 0) + 1;
     try { state.reviewHistory.forEach(function (r) { if (r.id === ctx.id) r.conf = choice; }); } catch (e) {}
     if (ctx.ok) try {
-      var q = ctx.q, m = env.all(), id = env.qid(q), r = m[id], base = (ctx.prevB === null ? 0 : ctx.prevB);
+      var q = ctx.q, m = env.all(), id = env.qid(q), r = m[id], base = (ctx.prevB == null ? 0 : ctx.prevB);
       if (r) {
         if (prev === 'guessed') {
           r.guessed = Math.max(0, (r.guessed || 0) - 1);

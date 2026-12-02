@@ -25,3 +25,19 @@ node tools/inline_confidence.mjs
 ```
 
 Both test suites check that every page copy matches the module and fail with the rebuild command when one has drifted. `node tools/inline_confidence.mjs --check` runs the same check on its own.
+
+## Before you push
+
+One command runs every check in the repo:
+
+```
+node tools/check.mjs
+```
+
+It checks the generated confidence copies, the inliner and confidence module tests, the question banks, the offline asset rule, and both page suites. To run it automatically before each push:
+
+```
+git config core.hooksPath tools/hooks
+```
+
+GitHub Actions is not used for these checks, so this command and the hook are the gate. `git push --no-verify` bypasses it deliberately.
