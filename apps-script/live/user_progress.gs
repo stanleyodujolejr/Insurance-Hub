@@ -15,7 +15,8 @@ var TEAM_HEADERS = ['Code', 'Leader', 'Email', 'Link'];
 var HEADERS = ['Received', 'Name', 'State', 'Team', 'Exam type', 'Answered', 'Accuracy %', 'Answered 7d',
   'Days studied', 'Last studied', 'Mastered', 'Learning', 'Struggling', 'Due now',
   'Mock exams', 'Last mock %', 'Best mock %', 'Weakest domain', 'Flashcards mastered',
-  'Exam date', 'Days left', 'Readiness %', 'Needed per day', 'Sessions 7d', 'Coach connected',
+  'Exam date', 'Days left', 'Readiness %', 'Needed per day', 'Sessions 7d', 'Guessed 7d', 'Guess rate 7d %',
+  'Ambiguous', 'Coach connected',
   'Exam result', 'Exam score %', 'Exam taken', 'Readiness at exam', 'Report'];
 var RESULT_HEADERS = ['Recorded', 'Name', 'State', 'Team', 'Exam type', 'Exam taken', 'Result', 'Score %',
   'Readiness at exam', 'Mock avg at exam', 'Answered at exam', 'Mastered at exam'];
@@ -47,6 +48,7 @@ function doPost(e) {
       'Flashcards mastered': num(s.cardsMastered),
       'Exam date': s.examDate ? String(s.examDate).slice(0, 10) : '', 'Days left': num(s.daysLeft),
       'Readiness %': num(s.readiness), 'Needed per day': num(s.perDay), 'Sessions 7d': num(s.sessions7d),
+      'Guessed 7d': num(s.guessed7d), 'Guess rate 7d %': num(s.guessedRate7d), 'Ambiguous': num(s.ambiguous),
       'Coach connected': s.coach === true ? 'yes' : s.coach === false ? 'no' : '',
       'Exam result': res.examResult || '', 'Exam score %': num(res.examScore),
       'Exam taken': res.examTaken ? String(res.examTaken).slice(0, 10) : '', 'Readiness at exam': num(res.readinessAtExam),

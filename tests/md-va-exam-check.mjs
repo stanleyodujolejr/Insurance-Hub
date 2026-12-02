@@ -21,12 +21,58 @@ for (const [name, html] of [['MD', mdHtml], ['VA', vaHtml]]) {
   });
   assert.equal(html.includes('maximum-scale'), false, name + ' viewport');
   assert.equal(html.includes('apps-script/live'), false);
+  assert.match(html, /Did you know it, or did you guess\?/, name + ' confidence prompt');
+  assert.match(html, /function setConfidence\(/, name + ' confidence handler');
+  assert.match(html, /if\(guessed\)\{ r\.guessed/, name + ' guessed branch');
+  assert.match(html, /topicGuessed/, name + ' guessed counter');
+  assert.match(html, /Misconceptions/, name + ' review option');
+  assert.match(html, /if\(rf==='mis'\)items=items\.filter\(r=>!r\.isCorrect\|\|r\.conf==='guessed'\)/, name + ' review filter');
+  assert.match(html, /Guessed right:/, name + ' report line');
+  assert.match(html, /Confidence answered: /, name + ' confidence adoption line');
+  assert.match(html, /Known accuracy: /, name + ' known accuracy line');
+  assert.match(html, /BY OFFICIAL EXAM DOMAIN \(KNOWN ANSWERS\)/, name + ' known domain label');
+  assert.match(html, /prog-note/, name + ' report note');
+  assert.match(html, /viewport-fit=cover/, name + ' viewport-fit cover');
+  assert.match(html, /safe-area-inset-bottom/, name + ' safe-area padding');
+  assert.match(html, /prefers-reduced-motion/, name + ' reduced motion respected');
+  assert.match(html, /role="group" aria-label="Did you know this answer or guess\?" tabindex="-1"/, name + ' prompt group');
+  assert.match(html, /class="conf-done[^"]*" role="status" tabindex="-1"/, name + ' note status');
+  assert.match(html, /Practice misconceptions/, name + ' misconceptions button');
+  assert.match(html, /if\(picked&&!isC\)/, name + ' mock records misses only');
+  assert.match(html, /Math\.min\(SRS_DAYS\[[a-z.]+\],1\)/, name + ' guessed due within a day');
+  assert.match(html, /Guessed this week: /, name + ' weekly guess line');
+  assert.match(html, /AMBIGUOUS QUESTIONS/, name + ' ambiguous question list');
+  assert.match(html, /data-conf-change/, name + ' confidence change button');
+  assert.match(html, /statHoldPush\(k\);/, name + ' header stats wait for every answer');
+  assert.equal(/if\(ok\)statHoldPush/.test(html), false, name + ' a wrong answer holds the header too');
+  assert.equal(html.indexOf('if(done&&picked===q.correct)'), -1, name + ' the prompt is not limited to correct answers');
+  assert.match(html, /if\(done&&!revealed\)/, name + ' every answer asks before revealing');
+  assert.match(html, /statHoldClear\(ps\.uid\+'-'\+i\);/, name + ' the choice releases the header stats');
+  assert.match(html, /topicSkipped/, name + ' skips tracked by topic');
+  assert.match(html, /function confSkipped/, name + ' skip recorder');
+  assert.match(html, /function confAbandon/, name + ' abandoned prompts resolved');
+  assert.match(html, /Skipped the prompt: /, name + ' report skip line');
+  assert.match(html, /function confCalibration/, name + ' calibration helper');
+  assert.match(html, /Said knew it, next try right: /, name + ' calibration report line');
+  assert.match(html, /id="fc-no" type="button">Still learning<\/button>/, name + ' flashcard still learning grade');
+  assert.match(html, /id="fc-guess" type="button">Guessed it<\/button>/, name + ' flashcard guessed grade');
+  assert.match(html, /id="fc-yes" type="button">Knew it<\/button>/, name + ' flashcard known grade');
+  assert.equal(html.includes('data-fc-grade'), false, name + ' no dead grade attributes');
+  assert.equal(html.includes('>Got it</button>'), false, name + ' the two-way card grade is gone');
+  assert.match(html, /function cardRecord\(t,conf\)/, name + ' card grade takes one confidence');
+  assert.match(html, /r\.lastConf=conf==='known'\?'knew':conf/, name + ' card confidence recorded');
+  assert.match(html, /conf==='guessed'\?1:SRS_DAYS\[r\.b\]/, name + ' guessed cards return tomorrow');
+  assert.match(html, /fcGrade\('guessed'\);/, name + ' guess button grades a guess');
+  assert.match(html, /fcGrade\('known'\);/, name + ' knew button grades a known card');
+  assert.equal(/fcGrade\((true|false)\)/.test(html), false, name + ' no two-way grade call left');
+  assert.match(html, /if\(!fcDeck\|\|window\.innerWidth>560\)return;/, name + ' card scroll stays on phones');
+  assert.match(html, /padding-bottom:calc\(72px \+ env\(safe-area-inset-bottom\)\)/, name + ' deck reserves one nav height');
 }
 
 function boot(html, stateCode) {
   const hooked = html.replace(
     'boot();',
-    'globalThis.__bank=BANK; globalThis.__outline=function(){return OUTLINE_WEIGHTS.map(function(d){return Object.assign({},d,{topics:d.topics.slice()});});}; globalThis.__tracks=TRACK_DEFS; globalThis.__lh=TRACK_LH; globalThis.__final=function(){return finalState;}; globalThis.__seen=function(){return state.seenIds;}; globalThis.__hist=function(){return state.reviewHistory;}; boot();'
+    'globalThis.__bank=BANK; globalThis.__outline=function(){return OUTLINE_WEIGHTS.map(function(d){return Object.assign({},d,{topics:d.topics.slice()});});}; globalThis.__tracks=TRACK_DEFS; globalThis.__lh=TRACK_LH; globalThis.__final=function(){return finalState;}; globalThis.__seen=function(){return state.seenIds;}; globalThis.__hist=function(){return state.reviewHistory;}; globalThis.__state=function(){return state;}; boot();'
   );
   const scripts = scriptsOf(hooked);
   function el(id) {
@@ -445,6 +491,429 @@ function assertReviewEscapes(page) {
 }
 assertReviewEscapes(md);
 assertReviewEscapes(va);
+
+function confidenceChecks(page, label) {
+  const st = page.__state();
+  const q = page.__bank[0];
+  const id = page.qid(q);
+
+  page.srsAll()[id] = { b: 2, seen: 2, missed: 0, due: 0 };
+  page.srsRecord(q, true, false);
+  assert.equal(page.srsGet(q).b, 3, label + ' known correct advances');
+  page.srsAll()[id] = { b: 2, seen: 2, missed: 0, due: 0 };
+  page.srsRecord(q, true, true);
+  assert.equal(page.srsGet(q).b, 2, label + ' guessed correct does not advance');
+  assert.equal(page.srsGet(q).guessed, 1, label + ' guess counted on the record');
+  page.srsAll()[id] = { b: 4, seen: 4, missed: 0, due: 0 };
+  page.srsRecord(q, true, true);
+  assert.equal(page.srsGet(q).b, 4, label + ' guessed correct keeps a high box');
+  page.srsRecord(q, false);
+  assert.equal(page.srsGet(q).b, 0, label + ' a miss still resets');
+
+  st.total = 40;
+  st.topicScores = {};
+  st.topicGuessed = {};
+  const topic = page.__outline()[0].topics[0];
+  st.topicScores[topic] = { total: 20, correct: 20 };
+  const before = page.readiness();
+  assert.ok(before && before.practice > 0, label + ' readiness available');
+  st.topicGuessed[topic] = 10;
+  const after = page.readiness();
+  assert.ok(after.practice < before.practice, label + ' guessed answers lower readiness');
+  assert.equal(page.totalGuessed(), 10, label + ' totalGuessed');
+  assert.match(page.progReportText(), /Guessed right: 10 /, label + ' report line');
+  assert.ok(page.getWeak().indexOf(topic) >= 0, label + ' guessed topic counts as weak');
+  const rankRow = page.todayRank().filter(function (r) { return r.d.topics.indexOf(topic) >= 0; })[0];
+  assert.equal(rankRow && rankRow.pct, 50, label + ' guessed answers lower the today rank');
+  const domRow = page.progDomains().filter(function (d) { return d.total > 0; })[0];
+  assert.equal(domRow && domRow.pct, 50, label + ' domain table uses known answers');
+  assert.equal(domRow && domRow.correct, 10, label + ' domain row counts known answers');
+  const reportText = page.progReportText();
+  const domLine = reportText.split('\n').filter(function (l) { return l.indexOf(domRow.name) >= 0 && l.indexOf('(10/20)') >= 0; })[0];
+  assert.ok(domLine && domLine.indexOf('50%') >= 0, label + ' by-domain line excludes guesses');
+  const focus = reportText.slice(reportText.indexOf('FOCUS NEXT'));
+  assert.ok(focus.indexOf(domRow.name + ' - 50%') >= 0, label + ' FOCUS NEXT uses known answers');
+
+  const hist = page.__hist();
+  hist.length = 0;
+  const base = { topic: 'T', options: { A: 'a', B: 'b', C: 'c', D: 'd' }, correct: 'A', explanation: 'e', ts: 1 };
+  hist.push(Object.assign({}, base, { id: 1, question: 'solid one', userAnswer: 'A', isCorrect: true, conf: 'knew' }));
+  hist.push(Object.assign({}, base, { id: 2, question: 'guessed one', userAnswer: 'A', isCorrect: true, conf: 'guessed' }));
+  hist.push(Object.assign({}, base, { id: 3, question: 'missed one', userAnswer: 'B', isCorrect: false, conf: null }));
+  page.document.getElementById('rev-result').value = 'mis';
+  page.renderReview();
+  let review = page.document.getElementById('review-container').innerHTML;
+  assert.match(review, /guessed one/, label + ' misconceptions includes guesses');
+  assert.match(review, /missed one/, label + ' misconceptions includes misses');
+  assert.equal(/solid one/.test(review), false, label + ' misconceptions excludes solid answers');
+  assert.match(review, /rev-guess/, label + ' guessed tag');
+  page.document.getElementById('rev-result').value = '';
+  page.renderReview();
+
+  st.total = 0;
+  st.correct = 0;
+  st.streak = 0;
+  st.topicScores = {};
+  st.topicGuessed = {};
+  st.confAsked = 0;
+  st.confAnswered = 0;
+  hist.length = 0;
+  page.srsAll()[id] = { b: 1, seen: 1, missed: 0, due: 0 };
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'cf', orders: [], picks: [], done: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'cf-0');
+  assert.equal(st.confAsked, 1, label + ' a correct answer asks for confidence');
+  assert.equal(page.document.getElementById('stat-correct').textContent, 0, label + ' header Correct waits for the choice');
+  assert.equal(page.document.getElementById('stat-total').textContent, 0, label + ' header Done waits for the choice');
+  assert.equal(page.document.getElementById('stat-pct').textContent, '\u2014', label + ' header Score waits for the choice');
+  assert.equal(page.document.getElementById('stat-streak').textContent, 0, label + ' header Streak waits for the choice');
+  assert.equal(st.confAnswered, 0, label + ' the prompt is not answered yet');
+  assert.match(page.progReportText(), /Confidence answered: 0 of 1 \(0%\)/, label + ' adoption before choosing');
+  assert.match(page.document.getElementById('questions-container').innerHTML, /Did you know it, or did you guess\?/, label + ' prompt after a correct answer');
+  assert.equal(page.srsGet(q).b, 2, label + ' correct answer advances before the prompt');
+  const preK = page.practiceSet.uid + '-0';
+  const preHtml = page.document.getElementById('questions-container').innerHTML;
+  assert.equal(/reveal-correct|class="opt correct"/.test(preHtml), false, label + ' correct answer is not revealed yet');
+  assert.match(preHtml, /data-conf-skip/, label + ' skip is offered');
+  assert.ok(preHtml.includes('id="ext-' + preK + '"></div>'), label + ' explanation text is withheld');
+  assert.equal(page.practiceSet.revealed[0], 0, label + ' card is still unrevealed');
+  page.setConfidence('guessed');
+  assert.equal(page.document.getElementById('stat-correct').textContent, 1, label + ' the choice releases header Correct');
+  assert.equal(page.document.getElementById('stat-total').textContent, 1, label + ' the choice releases header Done');
+  assert.equal(page.document.getElementById('stat-pct').textContent, '100%', label + ' the choice releases header Score');
+  const postHtml = page.document.getElementById('questions-container').innerHTML;
+  assert.equal(page.practiceSet.revealed[0], 1, label + ' choice reveals the card');
+  assert.match(postHtml, /class="opt correct"/, label + ' correct option is shown after the choice');
+  assert.match(postHtml, new RegExp('id="ext-' + preK + '">[^<]'), label + ' explanation is shown after the choice');
+  assert.equal(st.confAnswered, 1, label + ' the guess counts as answered confidence');
+  assert.match(page.progReportText(), /Confidence answered: 1 of 1 \(100%\)/, label + ' adoption after choosing');
+  assert.match(page.progReportText(), /Known accuracy: 0% \(excludes guessed and skipped answers\)/, label + ' known accuracy excludes the guess');
+  assert.equal(page.srsGet(q).b, 1, label + ' guessed undoes the advance');
+  assert.equal(hist[0].conf, 'guessed', label + ' review entry marked guessed');
+  assert.equal(st.topicGuessed[q.topic], 1, label + ' topic guess counted');
+  assert.match(page.document.getElementById('questions-container').innerHTML, /Marked guessed/, label + ' prompt replaced by the note');
+  page.setConfidence('guessed');
+  assert.equal(st.topicGuessed[q.topic], 1, label + ' confidence applies once');
+
+  /* Skip reveals the answer without recording a confidence choice. */
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.confAsked = 0; st.confAnswered = 0;
+  hist.length = 0;
+  page.srsAll()[id] = { b: 1, seen: 1, missed: 0, due: 0 };
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'skip', orders: [], picks: [], done: [], revealed: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'skip-0');
+  assert.match(page.document.getElementById('questions-container').innerHTML, /data-conf-skip/, label + ' skip prompt visible');
+  assert.equal(page.document.getElementById('stat-correct').textContent, 0, label + ' the skip prompt still holds header Correct');
+  page.skipConfidence();
+  assert.equal(page.document.getElementById('stat-correct').textContent, 1, label + ' skip releases header Correct');
+  assert.equal(page.document.getElementById('stat-total').textContent, 1, label + ' skip releases header Done');
+  const skipHtml = page.document.getElementById('questions-container').innerHTML;
+  assert.equal(st.confAnswered, 0, label + ' skip does not count as answered confidence');
+  assert.equal(page.practiceSet.revealed[0], 1, label + ' skip reveals the answer');
+  assert.equal(page.practiceSet.pend[0], null, label + ' skip clears the pending choice');
+  assert.ok(skipHtml.includes('id="ext-skip-0">') && /id="ext-skip-0">[^<]/.test(skipHtml), label + ' skip shows the explanation');
+  assert.equal(/data-conf-skip/.test(skipHtml), false, label + ' skip removes the prompt');
+  assert.equal(hist[0].conf, 'skipped', label + ' skip marks the review entry');
+  assert.equal(st.confSkipped, 1, label + ' skip is counted');
+  assert.equal(st.topicSkipped[q.topic], 1, label + ' a skipped correct answer is not knowledge');
+  assert.equal(page.srsGet(q).skips, 1, label + ' the skip is remembered on the question');
+  assert.equal(page.knownCorrect(q.topic), 0, label + ' known answers exclude the skip');
+  assert.match(page.progReportText(), /Skipped the prompt: 1/, label + ' report shows the skip');
+  assert.equal(page.srsGet(q).b, 1, label + ' skip undoes the advance');
+  assert.ok(page.srsGet(q).due - Date.now() <= 86400000 + 60000, label + ' a skipped question returns within a day');
+  assert.equal(page.srsGet(q).lastConf, 'skipped', label + ' skip records its confidence on the question');
+
+  /* A prompt left behind when a new set starts is recorded and stops holding the header. */
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.topicSkipped = {}; st.confAsked = 0; st.confAnswered = 0; st.confSkipped = 0;
+  hist.length = 0;
+  page.srsAll()[id] = { b: 1, seen: 1, missed: 0, due: 0 };
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'ab', orders: [], picks: [], done: [], revealed: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'ab-0');
+  assert.equal(page.document.getElementById('stat-total').textContent, 0, label + ' the header holds the abandoned answer');
+  const abBox = page.srsGet(q).b;
+  page.renderQs([page.__bank[2]], 'next');
+  assert.equal(page.srsGet(q).b, abBox, label + ' an abandoned prompt leaves the schedule alone');
+  assert.equal(st.confSkipped, 1, label + ' an abandoned prompt is counted as skipped');
+  assert.equal(st.topicSkipped[q.topic], 1, label + ' an abandoned correct answer stops counting as known');
+  assert.equal(hist[0].conf, 'skipped', label + ' the abandoned entry is marked skipped');
+  assert.equal(page.document.getElementById('stat-total').textContent, 1, label + ' the header unfreezes when the set is replaced');
+
+  /* A prompt that was answered is not recorded a second time when the set is replaced. */
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.topicSkipped = {}; st.confAsked = 0; st.confAnswered = 0; st.confSkipped = 0;
+  hist.length = 0;
+  page.srsAll()[id] = { b: 1, seen: 1, missed: 0, due: 0 };
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'keep', orders: [], picks: [], done: [], revealed: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'keep-0');
+  page.setConfidence('knew');
+  page.renderQs([page.__bank[2]], 'next');
+  assert.equal(st.confSkipped, 0, label + ' an answered prompt is not counted as skipped on a set change');
+  assert.equal(hist[0].conf, 'knew', label + ' the answered entry keeps its confidence');
+  assert.equal(st.topicSkipped[q.topic], undefined, label + ' the known answer is not turned into a skip');
+
+  /* A former guess stops counting once the same question is answered and marked known. */
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.topicSkipped = {}; st.confAsked = 0; st.confAnswered = 0; st.confSkipped = 0;
+  hist.length = 0;
+  page.srsAll()[id] = { b: 2, seen: 3, missed: 0, due: 0, lastConf: 'guessed', guessed: 1 };
+  st.topicGuessed[q.topic] = 1;
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'old', orders: [], picks: [], done: [], revealed: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'old-0');
+  page.setConfidence('knew');
+  assert.equal(st.topicGuessed[q.topic], 0, label + ' an old guess stops counting when the question is known');
+  assert.equal(page.srsGet(q).lastConf, 'knew', label + ' the old guess classification is replaced');
+  assert.equal(page.knownCorrect(q.topic), 1, label + ' the known answer counts again');
+
+  /* A skipped question stops penalising the student once it is answered and marked known. */
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.topicSkipped = {}; st.confAsked = 0; st.confAnswered = 0; st.confSkipped = 0;
+  hist.length = 0;
+  page.srsAll()[id] = { b: 2, seen: 3, missed: 0, due: 0, lastConf: 'knew', skips: 2 };
+  st.topicSkipped[q.topic] = 2;
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'skp', orders: [], picks: [], done: [], revealed: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'skp-0');
+  page.setConfidence('knew');
+  assert.equal(st.topicSkipped[q.topic], 0, label + ' old skips stop counting when the question is known');
+  assert.equal(page.srsGet(q).skips, 0, label + ' the skip record is cleared');
+  assert.equal(page.knownCorrect(q.topic), 1, label + ' a known answer lifts the skip penalty');
+  assert.equal(page.srsGet(q).lastConf, 'knew', label + ' the known answer still stores its confidence');
+
+  /* Calibration pairs a stated confidence with the next attempt on that question. */
+  hist.length = 0;
+  hist.push({ id: 'c1', question: 'same one', userAnswer: 'A', isCorrect: true, conf: 'knew', topic: 'T', options: { A: 'a' }, correct: 'A', explanation: 'e', ts: 1 });
+  hist.push({ id: 'c2', question: 'same one', userAnswer: 'A', isCorrect: true, conf: null, topic: 'T', options: { A: 'a' }, correct: 'A', explanation: 'e', ts: 2 });
+  hist.push({ id: 'c3', question: 'guess one', userAnswer: 'A', isCorrect: true, conf: 'guessed', topic: 'T', options: { A: 'a' }, correct: 'A', explanation: 'e', ts: 3 });
+  hist.push({ id: 'c4', question: 'guess one', userAnswer: 'B', isCorrect: false, conf: null, topic: 'T', options: { A: 'a' }, correct: 'A', explanation: 'e', ts: 4 });
+  const cal = page.confCalibration();
+  assert.equal(cal.knewN, 1, label + ' calibration counts a knew claim');
+  assert.equal(cal.knewRight, 1, label + ' calibration follows a knew claim');
+  assert.equal(cal.guessN, 1, label + ' calibration counts a guess claim');
+  assert.equal(cal.guessRight, 0, label + ' calibration sees the miss after a guess');
+  assert.match(page.progReportText(), /Said knew it, next try right: 1 of 1 \(100%\)/, label + ' report shows calibration');
+
+  /* Changing the choice reverses the old effect, then applies the new one. */
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.confAsked = 0; st.confAnswered = 0;
+  hist.length = 0;
+  page.srsAll()[id] = { b: 1, seen: 1, missed: 0, due: 0 };
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'chg', orders: [], picks: [], done: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'chg-0');
+  page.setConfidence('guessed');
+  assert.equal(page.srsGet(q).b, 1, label + ' change starts from the guess');
+  page.setConfidence('knew');
+  assert.equal(page.srsGet(q).b, 2, label + ' change to knew restores the advance');
+  assert.equal(page.srsGet(q).guessed, 0, label + ' change to knew removes the guess count');
+  assert.equal(st.topicGuessed[q.topic], 0, label + ' change to knew clears the topic guess');
+  assert.equal(page.srsGet(q).lastConf, 'knew', label + ' change stores the new confidence');
+  assert.equal(hist[0].conf, 'knew', label + ' change updates the review entry');
+  page.setConfidence('guessed');
+  assert.equal(page.srsGet(q).b, 1, label + ' change back to guessed undoes the advance');
+  assert.equal(page.srsGet(q).guessed, 1, label + ' change back to guessed counts once');
+
+  /* A wrong answer asks too, and holds its marks, explanation and header. */
+  const qNext = page.__bank[1];
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.confAsked = 0; st.confAnswered = 0;
+  hist.length = 0;
+  page.srsAll()[id] = { b: 2, seen: 2, missed: 0, due: 0 };
+  page.practiceSet = { qs: [q, qNext], i: 0, label: '', uid: 'wrong', orders: [], picks: [], done: [], revealed: [], confs: [], pend: [] };
+  page.paintPractice();
+  const wrongPick = q.correct === 'A' ? 'B' : 'A';
+  page.ans(null, wrongPick, q.correct, 'wrong-0');
+  const wrongHtml = page.document.getElementById('questions-container').innerHTML;
+  assert.match(wrongHtml, /Did you know it, or did you guess\?/, label + ' prompt after a wrong answer');
+  assert.match(wrongHtml, /data-conf-skip/, label + ' skip after a wrong answer');
+  assert.equal(/class="opt correct"|reveal-correct|class="opt wrong"/.test(wrongHtml), false, label + ' wrong answer keeps its option marks hidden');
+  assert.ok(wrongHtml.includes('id="ext-wrong-0"></div>'), label + ' wrong answer withholds the explanation');
+  assert.ok(/id="prac-next"[^>]*disabled/.test(wrongHtml), label + ' next waits for the choice after a wrong answer');
+  assert.equal(page.document.getElementById('stat-total').textContent, 0, label + ' header Done waits on a wrong answer');
+  assert.equal(page.document.getElementById('stat-correct').textContent, 0, label + ' header Correct stays put');
+  assert.equal(page.document.getElementById('stat-streak').textContent, 0, label + ' header Streak stays put');
+  assert.equal(st.confAsked, 1, label + ' a wrong answer asks for confidence');
+  assert.equal(page.srsGet(q).b, 0, label + ' the miss resets the box at once');
+  page.setConfidence('guessed');
+  assert.equal(page.document.getElementById('stat-total').textContent, 1, label + ' the choice releases header Done after a wrong answer');
+  assert.equal(st.confAnswered, 1, label + ' the wrong-answer choice counts as answered');
+  assert.equal(st.topicGuessed[q.topic], undefined, label + ' a guessed miss is not subtracted twice from known answers');
+  assert.equal(hist[0].conf, 'guessed', label + ' the missed entry is marked guessed');
+  const wrongPost = page.document.getElementById('questions-container').innerHTML;
+  assert.match(wrongPost, /class="opt[^"]*wrong"/, label + ' the pick is marked after the choice');
+  assert.ok(/id="ext-wrong-0">[^<]/.test(wrongPost), label + ' the explanation appears after the choice');
+  assert.match(wrongPost, /Marked guessed/, label + ' the note replaces the prompt');
+  assert.equal(/id="prac-next"[^>]*disabled/.test(wrongPost), false, label + ' next opens after the choice');
+  page.setConfidence('knew');
+  assert.equal(page.srsGet(q).b, 0, label + ' a wrong answer keeps its miss when marked known');
+  assert.equal(st.topicGuessed[q.topic], undefined, label + ' marking a miss known adds no guess');
+  assert.equal(hist[0].conf, 'knew', label + ' the change updates the missed entry');
+  assert.match(page.document.getElementById('questions-container').innerHTML, /Marked as known, but it stays on your review list/, label + ' the miss note is honest');
+
+  /* "I knew it" leaves the advance in place. */
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {};
+  hist.length = 0;
+  page.srsAll()[id] = { b: 1, seen: 1, missed: 0, due: 0 };
+  page.practiceSet = { qs: [q], i: 0, label: '', uid: 'knew', orders: [], picks: [], done: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'knew-0');
+  page.setConfidence('knew');
+  assert.equal(page.srsGet(q).b, 2, label + ' knew keeps the advance');
+  assert.equal(st.topicGuessed[q.topic], undefined, label + ' knew is not a guess');
+  assert.equal(hist[0].conf, 'knew', label + ' knew recorded on the entry');
+  assert.match(page.document.getElementById('questions-container').innerHTML, /Marked as known/, label + ' knew note');
+
+  /* A guessed first answer lands on box 0, not box 1. */
+  const fresh = page.__bank[3];
+  delete page.srsAll()[page.qid(fresh)];
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {};
+  hist.length = 0;
+  page.practiceSet = { qs: [fresh], i: 0, label: '', uid: 'fresh', orders: [], picks: [], done: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, fresh.correct, fresh.correct, 'fresh-0');
+  assert.equal(page.srsGet(fresh).b, 1, label + ' first correct lands on box 1');
+  page.setConfidence('guessed');
+  assert.equal(page.srsGet(fresh).b, 0, label + ' guessed first answer returns to box 0');
+  assert.equal(page.srsGet(fresh).guessed, 1, label + ' guessed first answer is counted');
+
+  /* A guessed high-box answer keeps its box but comes back within a day. */
+  const high = page.__bank[20];
+  page.srsAll()[page.qid(high)] = { b: 4, seen: 4, missed: 0, due: 0 };
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.confAsked = 0; st.confAnswered = 0;
+  hist.length = 0;
+  page.practiceSet = { qs: [high], i: 0, label: '', uid: 'high', orders: [], picks: [], done: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, high.correct, high.correct, 'high-0');
+  page.setConfidence('guessed');
+  const hr = page.srsGet(high);
+  assert.equal(hr.b, 4, label + ' guessed high box is kept');
+  assert.equal(hr.lastConf, 'guessed', label + ' last confidence is stored');
+  const highDays = (hr.due - Date.now()) / 86400000;
+  assert.ok(highDays >= 0 && highDays <= 1.01, label + ' guessed high box is due within a day, got ' + highDays);
+
+  /* Misconceptions practice pulls guesses and unprompted misses only. */
+  const mis = page.__bank[21], guessed = page.__bank[23], solid = page.__bank[22];
+  page.srsAll()[page.qid(mis)] = { b: 1, seen: 1, missed: 1, due: 0 };
+  page.srsAll()[page.qid(guessed)] = { b: 2, seen: 2, missed: 0, due: 0, lastConf: 'guessed' };
+  page.srsAll()[page.qid(solid)] = { b: 3, seen: 3, missed: 0, due: 0, lastConf: 'knew' };
+  page.practiceMisconceptions();
+  const misSet = page.practiceSet.qs.map(function (x) { return x.question; });
+  assert.ok(misSet.includes(mis.question), label + ' misconceptions include an old miss');
+  assert.ok(misSet.includes(guessed.question), label + ' misconceptions include a guess');
+  assert.equal(misSet.includes(solid.question), false, label + ' misconceptions exclude known answers');
+
+  /* Mock exams record misses only, never lucky corrects. */
+  const mockQ = page.__bank[24];
+  page.srsAll()[page.qid(mockQ)] = { b: 2, seen: 2, missed: 0, due: 0 };
+  const fs = page.__final();
+  fs.questions = [Object.assign({}, mockQ, { _unscored: false, _dk: '1' })];
+  fs.answers = { 0: mockQ.correct };
+  fs.submitted = false; fs.timerId = null;
+  try { page.submitFinalExam(true); } catch (e) {}
+  assert.equal(page.srsGet(mockQ).b, 2, label + ' mock correct does not advance the box');
+  fs.submitted = false;
+  fs.questions = [Object.assign({}, mockQ, { _unscored: false, _dk: '1' })];
+  fs.answers = { 0: 'Z' };
+  try { page.submitFinalExam(true); } catch (e) {}
+  assert.equal(page.srsGet(mockQ).b, 0, label + ' mock miss still resets the box');
+
+  /* Weekly guess rate and the ambiguous-question list. */
+  hist.length = 0;
+  const now = Date.now();
+  hist.push({ ...base, id: 'w1', conf: 'guessed', ts: now - 86400000 });
+  hist.push({ ...base, id: 'w2', conf: null, ts: now - 2 * 86400000 });
+  hist.push({ ...base, id: 'w3', conf: 'guessed', ts: now - 8 * 86400000 });
+  assert.match(page.progReportText(), /Guessed this week: 1 of 2 \(50%\)/, label + ' weekly guess rate');
+  const ambQ = page.__bank[25], cleanQ = page.__bank[26];
+  page.srsAll()[page.qid(ambQ)] = { b: 1, seen: 1, missed: 2, due: 0, guessed: 1 };
+  page.srsAll()[page.qid(cleanQ)] = { b: 1, seen: 1, missed: 0, due: 0, guessed: 1 };
+  const ambText = page.progReportText();
+  assert.match(ambText, /AMBIGUOUS QUESTIONS/, label + ' ambiguous section');
+  assert.ok(ambText.includes(ambQ.question.slice(0, 90)), label + ' ambiguous item listed');
+  assert.equal(ambText.includes(cleanQ.question.slice(0, 90)), false, label + ' single flag is not ambiguous');
+
+  /* A pending prompt belongs to its own card. */
+  const q2 = page.__bank[4];
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {};
+  hist.length = 0;
+  page.srsAll()[id] = { b: 0, seen: 1, missed: 0, due: 0 };
+  page.srsAll()[page.qid(q2)] = { b: 0, seen: 1, missed: 0, due: 0 };
+  page.practiceSet = { qs: [q, q2], i: 0, label: '', uid: 'nav', orders: [], picks: [], done: [], confs: [], pend: [] };
+  page.paintPractice();
+  page.ans(null, q.correct, q.correct, 'nav-0');
+  page.practiceSet.i = 1;
+  page.paintPractice();
+  page.ans(null, q2.correct, q2.correct, 'nav-1');
+  page.setConfidence('guessed', 1);
+  page.practiceSet.i = 0;
+  page.paintPractice();
+  let navHtml = page.document.getElementById('questions-container').innerHTML;
+  assert.match(navHtml, /class="conf"/, label + ' pending prompt survives navigation');
+  assert.equal(/Marked guessed/.test(navHtml), false, label + ' note stays on its own card');
+  assert.equal(page.srsGet(q2).b, 0, label + ' second card guess was undone');
+  const syncBodies = [];
+  page.fetch = function (url, opts) { syncBodies.push(opts && opts.body); return { then: function () { return this; }, catch: function () { return this; } }; };
+  page.syncPut({ on: true, name: 'Ada', sentTotal: st.total, sentExams: 0, tried: Date.now() });
+  page.setConfidence('guessed', 0);
+  assert.match(page.document.getElementById('questions-container').innerHTML, /Marked guessed/, label + ' first card resolves on its own');
+  assert.equal(syncBodies.length, 1, label + ' a guess sends its own sync');
+  assert.equal(JSON.parse(syncBodies[0]).summary.guessed, 2, label + ' the forced sync carries the guess');
+
+  const persisted = Object.keys(page.__store).map(function (k) {
+    try { return JSON.parse(page.__store[k]); } catch (e) { return null; }
+  }).filter(function (v) { return v && v.topicGuessed; })[0];
+  assert.ok(persisted, label + ' topicGuessed saved');
+
+  /* Shrink-to-guessing floors a topic at zero, never below. */
+  st.total = 40;
+  st.topicScores = {}; st.topicGuessed = {};
+  st.topicScores[topic] = { total: 5, correct: 5 };
+  st.topicGuessed[topic] = 9;
+  const floor = page.readiness();
+  assert.ok(floor && floor.practice >= 0, label + ' readiness never goes negative');
+}
+function cardChecks(page, label) {
+  const st = page.__state();
+  st.cards = {};
+  const term = '__card_probe__';
+  page.cardRecord(term, 'known');
+  assert.equal(page.cardGet(term).b, 1, label + ' a known card advances a box');
+  assert.equal(page.cardGet(term).lastConf, 'knew', label + ' a known card records knew');
+  page.cardRecord(term, 'guessed');
+  const guess = page.cardGet(term);
+  assert.equal(guess.b, 0, label + ' a guessed card starts again');
+  assert.equal(guess.lastConf, 'guessed', label + ' a guessed card records the guess');
+  const day = 86400000;
+  assert.ok(guess.due > Date.now() + day - 3600000 && guess.due <= Date.now() + day + 3600000, label + ' a guessed card returns tomorrow');
+  page.cardRecord(term, 'learning');
+  assert.equal(page.cardGet(term).b, 0, label + ' still learning stays in the first box');
+  assert.equal(page.cardGet(term).missed, 1, label + ' still learning counts a miss');
+  assert.equal(page.cardGet(term).lastConf, 'learning', label + ' still learning is recorded');
+  assert.ok(page.cardGet(term).due <= Date.now(), label + ' still learning comes back now');
+
+  st.cards = {};
+  page.fcStart();
+  assert.equal(page.fcDeck.list.length, 10, label + ' a card deck starts');
+  const first = page.fcDeck.list[0].term, second = page.fcDeck.list[1].term, third = page.fcDeck.list[2].term;
+  page.fcFlip();
+  page.fcGrade('guessed');
+  assert.equal(page.cardGet(first).b, 0, label + ' the deck records a guess');
+  page.fcFlip();
+  page.fcGrade('known');
+  assert.equal(page.cardGet(second).b, 1, label + ' the deck records a known card');
+  page.fcFlip();
+  page.fcGrade('learning');
+  assert.equal(page.cardGet(third).missed, 1, label + ' the deck records still learning');
+  while (page.fcDeck.i < page.fcDeck.list.length) { page.fcFlip(); page.fcGrade('known'); }
+  const done = page.document.getElementById('fc-wrap').innerHTML;
+  assert.match(done, /You knew 8 of 10/, label + ' the done screen counts known cards');
+  assert.match(done, /1 still learning and 1 guessed will be back tomorrow/, label + ' the done screen explains both resets');
+  assert.match(page.progReportText(), /Guessed last try: 1/, label + ' the report counts guessed cards');
+  st.cards = {};
+}
+cardChecks(md, 'MD');
+cardChecks(va, 'VA');
+
+confidenceChecks(md, 'MD');
+confidenceChecks(va, 'VA');
+
 assert.equal(md.FINAL_FULL_SIGNAL, 140);
 assert.equal(md.__finalLen, 140);
 
