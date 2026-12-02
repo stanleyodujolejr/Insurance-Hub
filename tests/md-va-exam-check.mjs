@@ -6,6 +6,7 @@
 import fs from 'fs';
 import vm from 'vm';
 import assert from 'assert';
+import { confidenceSource, assertInlinedConfidence } from './confidence-source.mjs';
 
 const root = new URL('..', import.meta.url);
 const read = (name) => fs.readFileSync(new URL(name, root), 'utf8');
@@ -21,6 +22,7 @@ for (const [name, html] of [['MD', mdHtml], ['VA', vaHtml]]) {
   });
   assert.equal(html.includes('maximum-scale'), false, name + ' viewport');
   assert.equal(html.includes('apps-script/live'), false);
+  assertInlinedConfidence(name, html);
   assert.match(html, /Did you know it, or did you guess\?/, name + ' confidence prompt');
   assert.match(html, /function setConfidence\(/, name + ' confidence handler');
   assert.match(html, /if\(guessed\)\{ r\.guessed/, name + ' guessed branch');
@@ -35,11 +37,12 @@ for (const [name, html] of [['MD', mdHtml], ['VA', vaHtml]]) {
   assert.match(html, /viewport-fit=cover/, name + ' viewport-fit cover');
   assert.match(html, /safe-area-inset-bottom/, name + ' safe-area padding');
   assert.match(html, /prefers-reduced-motion/, name + ' reduced motion respected');
-  assert.match(html, /role="group" aria-label="Did you know this answer or guess\?" tabindex="-1"/, name + ' prompt group');
+  assert.match(html, /role="group" aria-label="'\+IHUB_CONF\.TEXT\.ariaLabel\+'" tabindex="-1"/, name + ' prompt group');
+  assert.match(confidenceSource, /ariaLabel: 'Did you know this answer or guess\?'/, name + ' prompt group label');
   assert.match(html, /class="conf-done[^"]*" role="status" tabindex="-1"/, name + ' note status');
   assert.match(html, /Practice misconceptions/, name + ' misconceptions button');
   assert.match(html, /if\(picked&&!isC\)/, name + ' mock records misses only');
-  assert.match(html, /Math\.min\(SRS_DAYS\[[a-z.]+\],1\)/, name + ' guessed due within a day');
+  assert.match(confidenceSource, /Math\.min\(env\.days\[base\], ?1\)/, name + ' guessed due within a day');
   assert.match(html, /Guessed this week: /, name + ' weekly guess line');
   assert.match(html, /AMBIGUOUS QUESTIONS/, name + ' ambiguous question list');
   assert.match(html, /data-conf-change/, name + ' confidence change button');
