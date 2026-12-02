@@ -30,9 +30,11 @@ Both test suites check that every page copy matches the module and fail with the
 
 What the three exam pages count over a lifetime - questions answered, answers right, the per-topic scores and days studied - is not written as answers happen. It is a fold over `state.base` (a checkpoint) and `state.reviewHistory` (the answer log), in `ihub_stats.js`.
 
-`IHUB_STATS.apply(state)` is the only writer: the answer handlers push their log entry and then call it, and `load()` calls it after migrating a save written before the checkpoint existed. `save()` folds the entries it drops when the log hits its 500-entry limit into `state.base`, so trimming the log no longer loses lifetime totals or days studied.
+`IHUB_STATS.apply(state, qidTopics())` is the only writer: the answer handlers push their log entry and then call it, `load()` calls it after migrating a save written before the checkpoint existed, and every repaint calls it again. `save()` folds the entries it drops when the log hits its 500-entry limit into `state.base`, so trimming the log no longer loses lifetime totals or days studied.
 
-The confidence mirrors (`topicGuessed`, `topicSkipped`) and the prompt counters are still updated as answers happen; deriving them is a separate change.
+The same call derives the confidence mirrors: `state.topicGuessed` and `state.topicSkipped` are the sum of the `guessed` and `skips` each `state.srs` record already carries, over the page's question-id-to-topic map (`qidTopics()`, built once from `BANK`). A record whose question is no longer in the bank counts toward no topic. The prompt counters (`confAsked`, `confAnswered`, `confSkipped`) are still updated as answers happen, because they count interactions rather than answers.
+
+A profile saved before the mirrors were derived gets them replaced on its first load, so its "Guessed right" and "Skipped" lines can move once, to what the per-question records actually hold. The sync payload still carries both fields.
 
 Like the confidence layer, each page carries a generated copy inline between a `BEGIN ihub_stats.js` and an `END ihub_stats.js` marker comment. Edit `ihub_stats.js`, never the copy in a page, then rebuild:
 

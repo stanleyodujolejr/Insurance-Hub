@@ -94,7 +94,11 @@ var IHUB_CONF = (function () {
        ctx = {id, ok, q, prevB}       the pending answer
        env = {all, qid, days, max}    the page's srsAll, qid, SRS_DAYS, SRS_MAX
      Only the counters, the review entry and the review schedule live here; the
-     page wrappers repaint and clear what is on screen. */
+     page wrappers repaint and clear what is on screen.
+
+     The per-question record is the only place a guess or a skip is counted.
+     The per-topic mirrors come from `IHUB_STATS.apply`, which sums those
+     records, so this layer never touches `topicGuessed` or `topicSkipped`. */
 
   /* Mark one answer knew or guessed. A correct answer was already recorded as
      knowledge when it was answered, so choosing "guessed" undoes that one
@@ -109,30 +113,19 @@ var IHUB_CONF = (function () {
     if (ctx.ok) try {
       var q = ctx.q, m = env.all(), id = env.qid(q), r = m[id], base = (ctx.prevB == null ? 0 : ctx.prevB);
       if (r) {
-        if (prev === 'guessed') {
-          r.guessed = Math.max(0, (r.guessed || 0) - 1);
-          if (state.topicGuessed && state.topicGuessed[q.topic]) state.topicGuessed[q.topic] = Math.max(0, state.topicGuessed[q.topic] - 1);
-        }
+        if (prev === 'guessed') r.guessed = Math.max(0, (r.guessed || 0) - 1);
         if (choice === 'guessed') {
           r.b = base;
           r.due = Date.now() + Math.min(env.days[base], 1) * 86400000;
           r.guessed = (r.guessed || 0) + 1;
           r.lastConf = 'guessed';
-          if (!state.topicGuessed) state.topicGuessed = {};
-          state.topicGuessed[q.topic] = (state.topicGuessed[q.topic] || 0) + 1;
         } else {
           if (prev === 'guessed') r.b = Math.min(env.max, base + 1);
           /* A guess from an earlier attempt stops counting once the question is known. */
-          if (!prev && r.lastConf === 'guessed') {
-            if (state.topicGuessed && state.topicGuessed[q.topic]) state.topicGuessed[q.topic] = Math.max(0, state.topicGuessed[q.topic] - 1);
-            r.guessed = Math.max(0, (r.guessed || 0) - 1);
-          }
+          if (!prev && r.lastConf === 'guessed') r.guessed = Math.max(0, (r.guessed || 0) - 1);
           /* The same for skips: answering it and marking it known lifts every skip
              this question was carrying. */
-          if (!prev && r.skips) {
-            if (state.topicSkipped && state.topicSkipped[q.topic]) state.topicSkipped[q.topic] = Math.max(0, state.topicSkipped[q.topic] - r.skips);
-            r.skips = 0;
-          }
+          if (!prev && r.skips) r.skips = 0;
           r.due = Date.now() + env.days[r.b] * 86400000;
           r.lastConf = 'knew';
         }
@@ -153,9 +146,6 @@ var IHUB_CONF = (function () {
     try { state.reviewHistory.forEach(function (r) { if (r.id === ctx.id) r.conf = 'skipped'; }); } catch (e) {}
     state.confSkipped = (state.confSkipped || 0) + 1;
     if (ctx.ok) {
-      if (!state.topicSkipped) state.topicSkipped = {};
-      var tp = (ctx.q && ctx.q.topic) || '';
-      state.topicSkipped[tp] = (state.topicSkipped[tp] || 0) + 1;
       try {
         var m = env.all(), id = ctx.q ? env.qid(ctx.q) : null, r = id ? m[id] : null;
         if (r) {

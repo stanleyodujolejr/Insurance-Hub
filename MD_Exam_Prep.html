@@ -654,7 +654,11 @@ var IHUB_CONF = (function () {
        ctx = {id, ok, q, prevB}       the pending answer
        env = {all, qid, days, max}    the page's srsAll, qid, SRS_DAYS, SRS_MAX
      Only the counters, the review entry and the review schedule live here; the
-     page wrappers repaint and clear what is on screen. */
+     page wrappers repaint and clear what is on screen.
+
+     The per-question record is the only place a guess or a skip is counted.
+     The per-topic mirrors come from `IHUB_STATS.apply`, which sums those
+     records, so this layer never touches `topicGuessed` or `topicSkipped`. */
 
   /* Mark one answer knew or guessed. A correct answer was already recorded as
      knowledge when it was answered, so choosing "guessed" undoes that one
@@ -669,30 +673,19 @@ var IHUB_CONF = (function () {
     if (ctx.ok) try {
       var q = ctx.q, m = env.all(), id = env.qid(q), r = m[id], base = (ctx.prevB == null ? 0 : ctx.prevB);
       if (r) {
-        if (prev === 'guessed') {
-          r.guessed = Math.max(0, (r.guessed || 0) - 1);
-          if (state.topicGuessed && state.topicGuessed[q.topic]) state.topicGuessed[q.topic] = Math.max(0, state.topicGuessed[q.topic] - 1);
-        }
+        if (prev === 'guessed') r.guessed = Math.max(0, (r.guessed || 0) - 1);
         if (choice === 'guessed') {
           r.b = base;
           r.due = Date.now() + Math.min(env.days[base], 1) * 86400000;
           r.guessed = (r.guessed || 0) + 1;
           r.lastConf = 'guessed';
-          if (!state.topicGuessed) state.topicGuessed = {};
-          state.topicGuessed[q.topic] = (state.topicGuessed[q.topic] || 0) + 1;
         } else {
           if (prev === 'guessed') r.b = Math.min(env.max, base + 1);
           /* A guess from an earlier attempt stops counting once the question is known. */
-          if (!prev && r.lastConf === 'guessed') {
-            if (state.topicGuessed && state.topicGuessed[q.topic]) state.topicGuessed[q.topic] = Math.max(0, state.topicGuessed[q.topic] - 1);
-            r.guessed = Math.max(0, (r.guessed || 0) - 1);
-          }
+          if (!prev && r.lastConf === 'guessed') r.guessed = Math.max(0, (r.guessed || 0) - 1);
           /* The same for skips: answering it and marking it known lifts every skip
              this question was carrying. */
-          if (!prev && r.skips) {
-            if (state.topicSkipped && state.topicSkipped[q.topic]) state.topicSkipped[q.topic] = Math.max(0, state.topicSkipped[q.topic] - r.skips);
-            r.skips = 0;
-          }
+          if (!prev && r.skips) r.skips = 0;
           r.due = Date.now() + env.days[r.b] * 86400000;
           r.lastConf = 'knew';
         }
@@ -713,9 +706,6 @@ var IHUB_CONF = (function () {
     try { state.reviewHistory.forEach(function (r) { if (r.id === ctx.id) r.conf = 'skipped'; }); } catch (e) {}
     state.confSkipped = (state.confSkipped || 0) + 1;
     if (ctx.ok) {
-      if (!state.topicSkipped) state.topicSkipped = {};
-      var tp = (ctx.q && ctx.q.topic) || '';
-      state.topicSkipped[tp] = (state.topicSkipped[tp] || 0) + 1;
       try {
         var m = env.all(), id = ctx.q ? env.qid(ctx.q) : null, r = id ? m[id] : null;
         if (r) {
@@ -779,6 +769,13 @@ var IHUB_CONF = (function () {
  * checkpoint (`state.base`) and the answer log (`state.reviewHistory`), so
  * they cannot drift from the log, the log can be trimmed without losing the
  * lifetime totals, and one test can prove it. `apply()` is the only writer.
+ *
+ * The two guess mirrors, `state.topicGuessed` and `state.topicSkipped`, are
+ * derived the same way but from `state.srs`: each question's own record holds
+ * its net `guessed` and `skips`, so the topic totals are their sum over the
+ * bank. `apply()` needs the page's question id -> topic map for that, and a
+ * save written before this layer existed has its mirrors replaced on the
+ * first load. The sync payload still carries both fields.
  *
  * Everything here takes `state` as its first argument and touches no DOM.
  */
@@ -844,9 +841,36 @@ var IHUB_STATS = (function () {
     return out;
   }
 
+  function topicOf(topics, id) {
+    var tp = (typeof topics === 'function') ? topics(id) : (topics ? topics[id] : '');
+    return typeof tp === 'string' ? tp : '';
+  }
+
+  /* The guess and skip mirrors, summed from the per-question records. A record
+     already holds its net count - `choose` lifts a guess or a skip when the
+     question is later known - so nothing here has to know about confidence.
+     An id the bank no longer holds is an orphan: the question is gone, so it
+     counts toward no topic. */
+  function mirrors(srs, topics) {
+    var out = { guessed: {}, skipped: {} };
+    var m = (srs && typeof srs === 'object') ? srs : {};
+    Object.keys(m).forEach(function (id) {
+      var r = m[id];
+      if (!r || typeof r !== 'object') return;
+      var tp = topicOf(topics, id);
+      if (!tp) return;
+      var g = num(r.guessed), k = num(r.skips);
+      if (g) out.guessed[tp] = (out.guessed[tp] || 0) + g;
+      if (k) out.skipped[tp] = (out.skipped[tp] || 0) + k;
+    });
+    return out;
+  }
+
   /* Write the lifetime numbers from the stored data. The counters are a view,
-     never a second record: nothing else may add to them. */
-  function apply(state) {
+     never a second record: nothing else may add to them. `topics` is the
+     page's question id -> topic map; without it the stored mirrors are left
+     as they are, which is what a caller that only wants the fold passes. */
+  function apply(state, topics) {
     if (!state) return state;
     var f = fold(baseOf(state), state.reviewHistory);
     state.total = f.n;
@@ -857,6 +881,11 @@ var IHUB_STATS = (function () {
       if (s.n > 0) scores[tp] = { total: s.n, correct: s.c };
     });
     state.topicScores = scores;
+    if (topics) {
+      var m = mirrors(state.srs, topics);
+      state.topicGuessed = m.guessed;
+      state.topicSkipped = m.skipped;
+    }
     return state;
   }
 
@@ -919,6 +948,7 @@ var IHUB_STATS = (function () {
     blankBase: blankBase,
     dayKey: dayKey,
     fold: fold,
+    mirrors: mirrors,
     apply: apply,
     migrate: migrate,
     trim: trim,
@@ -976,7 +1006,7 @@ const OUTLINE_WEIGHTS=[{key:'1',name:'Insurance Regulation (incl. MD state law)'
 let state={mode:'random',selectedTopic:null,total:0,correct:0,streak:0,topicScores:{},topicGuessed:{},topicSkipped:{},reviewHistory:[],seenIds:{},examHistory:[],srs:{},cards:{},confAsked:0,confAnswered:0,confSkipped:0,base:null};
 
 function save(){try{IHUB_STATS.trim(state);const d={total:state.total,correct:state.correct,streak:state.streak,topicScores:state.topicScores,topicGuessed:state.topicGuessed||{},topicSkipped:state.topicSkipped||{},confAsked:state.confAsked||0,confAnswered:state.confAnswered||0,confSkipped:state.confSkipped||0,base:state.base,reviewHistory:state.reviewHistory,examHistory:(state.examHistory||[]).slice(-20),srs:state.srs||{},cards:state.cards||{},seenIds:{}};ALL_TOPICS.forEach(t=>{if(state.seenIds[t])d.seenIds[t]=[...state.seenIds[t]];});localStorage.setItem(SK,JSON.stringify(d));}catch(e){}try{todayCheck();}catch(e){}try{syncMaybe();}catch(e){}}
-function load(){try{const s=localStorage.getItem(SK);if(!s)return;const p=JSON.parse(s);state.total=p.total||0;state.correct=p.correct||0;state.streak=p.streak||0;state.topicScores=p.topicScores||{};state.topicGuessed=(p.topicGuessed&&typeof p.topicGuessed==='object')?p.topicGuessed:{};state.topicSkipped=(p.topicSkipped&&typeof p.topicSkipped==='object')?p.topicSkipped:{};state.confAsked=p.confAsked||0;state.confAnswered=p.confAnswered||0;state.confSkipped=p.confSkipped||0;state.base=(p.base&&typeof p.base==='object')?p.base:null;state.reviewHistory=Array.isArray(p.reviewHistory)?p.reviewHistory:[];state.examHistory=Array.isArray(p.examHistory)?p.examHistory:[];state.srs=(p.srs&&typeof p.srs==='object')?p.srs:{};state.cards=(p.cards&&typeof p.cards==='object')?p.cards:{};state.seenIds={};if(p.seenIds)Object.keys(p.seenIds).forEach(t=>{state.seenIds[t]=new Set(p.seenIds[t]);});try{qidMigrate();}catch(err){}IHUB_STATS.migrate(state);IHUB_STATS.apply(state);}catch(e){}}
+function load(){try{const s=localStorage.getItem(SK);if(!s)return;const p=JSON.parse(s);state.total=p.total||0;state.correct=p.correct||0;state.streak=p.streak||0;state.topicScores=p.topicScores||{};state.topicGuessed=(p.topicGuessed&&typeof p.topicGuessed==='object')?p.topicGuessed:{};state.topicSkipped=(p.topicSkipped&&typeof p.topicSkipped==='object')?p.topicSkipped:{};state.confAsked=p.confAsked||0;state.confAnswered=p.confAnswered||0;state.confSkipped=p.confSkipped||0;state.base=(p.base&&typeof p.base==='object')?p.base:null;state.reviewHistory=Array.isArray(p.reviewHistory)?p.reviewHistory:[];state.examHistory=Array.isArray(p.examHistory)?p.examHistory:[];state.srs=(p.srs&&typeof p.srs==='object')?p.srs:{};state.cards=(p.cards&&typeof p.cards==='object')?p.cards:{};state.seenIds={};if(p.seenIds)Object.keys(p.seenIds).forEach(t=>{state.seenIds[t]=new Set(p.seenIds[t]);});try{qidMigrate();}catch(err){}IHUB_STATS.migrate(state);IHUB_STATS.apply(state,qidTopics());}catch(e){}}
 
 const POOLS={},PIDX={},QDB={};
 function initPools(){ALL_TOPICS.forEach(t=>{POOLS[t]=shuffle(BANK.filter(q=>q.topic===t));PIDX[t]=0;});}
@@ -1031,6 +1061,15 @@ function qidMigrate(){
       set.delete(b);
     });
   });
+}
+/* Question id -> topic, built once from the bank. The per-topic guess and skip
+   mirrors are summed from the SRS records by IHUB_STATS.apply. */
+var _qidTopics=null;
+function qidTopics(){
+  if(_qidTopics) return _qidTopics;
+  _qidTopics={};
+  BANK.forEach(function(q){ _qidTopics[qid(q)]=q.topic; });
+  return _qidTopics;
 }
 
 /* ================= Spaced repetition (Leitner) =================
@@ -1526,6 +1565,7 @@ var statHold=[];
 function statHoldPush(k){ statHold.push({k:k,total:state.total,correct:state.correct,streak:state.streak}); }
 function statHoldClear(k){ for(var i=0;i<statHold.length;i++){ if(statHold[i].k===k){ statHold.splice(i,1); return; } } }
 function updateStats(){
+  IHUB_STATS.apply(state,qidTopics());
   try{srsUpdateBadge();}catch(e){}
   var h=statHold.length?statHold[0]:null;
   var total=h?h.total:state.total, correct=h?h.correct:state.correct, streak=h?h.streak:state.streak;
@@ -1659,7 +1699,7 @@ function ans(btn,chosen,correct,k){const q=QDB[k];if(!q)return;
   var prevB=null;try{var _r0=srsGet(q);prevB=_r0?(_r0.b||0):null;}catch(e){}
   try{srsRecord(q,ok);}catch(e){}state.confAsked=(state.confAsked||0)+1;if(ok){state.streak++;}else{state.streak=0;}
   var entry={id:Date.now()+Math.random(),topic:q.topic,question:q.question,options:q.options,correct:q.correct,explanation:q.explanation,userAnswer:chosen,isCorrect:ok,conf:null,ts:Date.now()};
-  state.reviewHistory.push(entry);IHUB_STATS.apply(state);
+  state.reviewHistory.push(entry);IHUB_STATS.apply(state,qidTopics());
   opts.querySelectorAll('.opt').forEach(o=>{if(o.dataset.l===chosen)o.classList.add('picked');o.style.cursor='default';o.disabled=true;});
   if(practiceSet){
     if(!practiceSet.confs)practiceSet.confs=[];

@@ -664,7 +664,7 @@ function confidenceChecks(page, label) {
   page.paintPractice();
   page.ans(null, q.correct, q.correct, 'old-0');
   page.setConfidence('knew');
-  assert.equal(st.topicGuessed[q.topic], 0, label + ' an old guess stops counting when the question is known');
+  assert.equal(st.topicGuessed[q.topic] || 0, 0, label + ' an old guess stops counting when the question is known');
   assert.equal(page.srsGet(q).lastConf, 'knew', label + ' the old guess classification is replaced');
   assert.equal(page.knownCorrect(q.topic), 1, label + ' the known answer counts again');
 
@@ -677,7 +677,7 @@ function confidenceChecks(page, label) {
   page.paintPractice();
   page.ans(null, q.correct, q.correct, 'skp-0');
   page.setConfidence('knew');
-  assert.equal(st.topicSkipped[q.topic], 0, label + ' old skips stop counting when the question is known');
+  assert.equal(st.topicSkipped[q.topic] || 0, 0, label + ' old skips stop counting when the question is known');
   assert.equal(page.srsGet(q).skips, 0, label + ' the skip record is cleared');
   assert.equal(page.knownCorrect(q.topic), 1, label + ' a known answer lifts the skip penalty');
   assert.equal(page.srsGet(q).lastConf, 'knew', label + ' the known answer still stores its confidence');
@@ -707,7 +707,7 @@ function confidenceChecks(page, label) {
   page.setConfidence('knew');
   assert.equal(page.srsGet(q).b, 2, label + ' change to knew restores the advance');
   assert.equal(page.srsGet(q).guessed, 0, label + ' change to knew removes the guess count');
-  assert.equal(st.topicGuessed[q.topic], 0, label + ' change to knew clears the topic guess');
+  assert.equal(st.topicGuessed[q.topic] || 0, 0, label + ' change to knew clears the topic guess');
   assert.equal(page.srsGet(q).lastConf, 'knew', label + ' change stores the new confidence');
   assert.equal(hist[0].conf, 'knew', label + ' change updates the review entry');
   page.setConfidence('guessed');
@@ -832,10 +832,12 @@ function confidenceChecks(page, label) {
   assert.ok(ambText.includes(ambQ.question.slice(0, 90)), label + ' ambiguous item listed');
   assert.equal(ambText.includes(cleanQ.question.slice(0, 90)), false, label + ' single flag is not ambiguous');
 
-  /* A pending prompt belongs to its own card. */
+  /* A pending prompt belongs to its own card. The mirrors are derived from the
+     whole SRS store, so this block starts from an empty one. */
   const q2 = page.__bank[4];
   st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {};
   hist.length = 0;
+  Object.keys(page.srsAll()).forEach((k) => delete page.srsAll()[k]);
   page.srsAll()[id] = { b: 0, seen: 1, missed: 0, due: 0 };
   page.srsAll()[page.qid(q2)] = { b: 0, seen: 1, missed: 0, due: 0 };
   page.practiceSet = { qs: [q, q2], i: 0, label: '', uid: 'nav', orders: [], picks: [], done: [], confs: [], pend: [] };
@@ -933,8 +935,11 @@ function savedCountersCheck(page, key, label) {
     });
   }
   const scores = { [tp]: { total: 620, correct: 420 }, [other]: { total: 20, correct: 10 } };
-  page.localStorage.setItem(key, JSON.stringify({ total: 640, correct: 430, topicScores: scores, reviewHistory: log }));
+  const srs = { [page.qid(page.__bank[0])]: { b: 1, seen: 1, missed: 0, due: 0, guessed: 2, skips: 1 } };
+  page.localStorage.setItem(key, JSON.stringify({ total: 640, correct: 430, topicScores: scores, reviewHistory: log, topicGuessed: { [tp]: 99 }, topicSkipped: { [tp]: 99 }, srs }));
   page.load();
+  assert.deepEqual(st.topicGuessed, { [tp]: 2 }, label + ' the mirrors come from the per-question records, not the save');
+  assert.deepEqual(st.topicSkipped, { [tp]: 1 }, label + ' the skipped mirror is derived the same way');
   assert.equal(st.total, 640, label + ' a save from before the checkpoint keeps its total');
   assert.equal(st.correct, 430, label + ' a save from before the checkpoint keeps its correct count');
   assert.deepEqual(st.topicScores, scores, label + ' a save from before the checkpoint keeps its topic scores');
@@ -947,6 +952,7 @@ function savedCountersCheck(page, key, label) {
 
   page.save();
   const written = JSON.parse(page.localStorage.getItem(key));
+  assert.deepEqual(written.topicGuessed, { [tp]: 2 }, label + ' the derived mirror is what is saved');
   assert.equal(written.base && written.base.n, 600, label + ' the checkpoint is saved on the next save');
   assert.equal(written.reviewHistory.length, 40, label + ' the log is saved as it was');
   page.load();
