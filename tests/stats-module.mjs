@@ -1,0 +1,186 @@
+/**
+ * Unit tests for ihub_stats.js, run in a bare vm with no DOM.
+ *
+ * The page suites drive the counters through three page harnesses; these cover
+ * the fold itself: the counters against a naive model over 1,200 answers, the
+ * checkpoint surviving the log trim, migration from a save written before the
+ * checkpoint existed, and the gate that stops hand counting coming back.
+ *
+ * Run: node tests/stats-module.mjs
+ */
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert';
+import { inlineLayer } from '../tools/inline.mjs';
+
+const PAGES = ['MD_Exam_Prep.html', 'VA_Exam_Prep.html', 'GA_Exam_Prep.html'];
+const source = fs.readFileSync(new URL('../ihub_stats.js', import.meta.url), 'utf8');
+const sandbox = { console };
+vm.runInNewContext(source, sandbox, { filename: 'ihub_stats.js' });
+const STATS = sandbox.IHUB_STATS;
+
+for (const name of ['blankBase', 'dayKey', 'fold', 'apply', 'migrate', 'trim', 'days']) {
+  assert.equal(typeof STATS[name], 'function', `module exposes ${name}`);
+}
+assert.equal(STATS.LIMIT, 500, 'the log keeps its 500 entries');
+
+const blank = () => ({ total: 0, correct: 0, topicScores: {}, reviewHistory: [], base: null });
+
+/* A naive model of the counters, written the way the pages used to count. */
+function reference(entries) {
+  const out = { n: 0, correct: 0, byTopic: {}, days: {} };
+  for (const e of entries) {
+    if (!e || typeof e !== 'object' || typeof e.topic !== 'string' || !e.topic) continue;
+    out.n++;
+    if (e.isCorrect) out.correct++;
+    const s = out.byTopic[e.topic || ''] || (out.byTopic[e.topic || ''] = { n: 0, c: 0 });
+    s.n++;
+    if (e.isCorrect) s.c++;
+    if (e.ts) out.days[STATS.dayKey(e.ts)] = 1;
+  }
+  return out;
+}
+
+function rng(seed) {
+  return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+}
+
+/* A fresh state folds to zero and creates no topic scores. */
+let s = blank();
+STATS.migrate(s);
+STATS.apply(s);
+assert.equal(s.total, 0);
+assert.equal(s.correct, 0);
+assert.deepEqual(s.topicScores, {});
+assert.deepEqual(s.base, { n: 0, correct: 0, byTopic: {}, days: {} }, 'migration stores a checkpoint even for an empty profile');
+
+/* 1,200 answers, trimmed at the same limit the pages use, folded after each
+   one: the counters stay equal to the naive lifetime model throughout. */
+s = blank();
+const topics = ['A', 'B', 'C', 'D', 'E'];
+const rand = rng(7);
+const all = [];
+const start = Date.UTC(2026, 0, 1);
+for (let i = 0; i < 1200; i++) {
+  const e = {
+    id: i,
+    topic: topics[Math.floor(rand() * topics.length)],
+    isCorrect: rand() < 0.65,
+    ts: start + i * 3600000
+  };
+  all.push(e);
+  s.reviewHistory.push(e);
+  STATS.trim(s);
+  STATS.apply(s);
+  const ref = reference(all);
+  assert.equal(s.total, ref.n, `total after ${i + 1} answers`);
+  assert.equal(s.correct, ref.correct, `correct after ${i + 1} answers`);
+  for (const tp of topics) {
+    const want = ref.byTopic[tp];
+    if (!want) { assert.equal(s.topicScores[tp], undefined, `topic ${tp} has no score before it is answered`); continue; }
+    assert.deepEqual(s.topicScores[tp], { total: want.n, correct: want.c }, `topic ${tp} after ${i + 1} answers`);
+  }
+  assert.ok(s.reviewHistory.length <= STATS.LIMIT, 'the log stays at its limit');
+}
+assert.equal(s.reviewHistory.length, STATS.LIMIT);
+assert.equal(s.total, 1200, 'the lifetime total survives 700 trimmed answers');
+assert.equal(STATS.days(s), Object.keys(reference(all).days).length, 'days studied counts the trimmed history too');
+
+/* The checkpoint does the work: a state saved before the trim and the same
+   state after it fold to identical numbers. */
+const untrimmed = { ...blank(), reviewHistory: all.slice() };
+STATS.apply(untrimmed);
+const trimmed = { ...blank(), reviewHistory: all.slice() };
+STATS.trim(trimmed);
+STATS.apply(trimmed);
+assert.equal(trimmed.total, untrimmed.total);
+assert.equal(trimmed.correct, untrimmed.correct);
+assert.deepEqual(trimmed.topicScores, untrimmed.topicScores);
+assert.equal(STATS.days(trimmed), STATS.days(untrimmed));
+
+/* apply() is idempotent and is the only thing that moves the counters. */
+const snapshot = JSON.stringify({ total: trimmed.total, correct: trimmed.correct, topicScores: trimmed.topicScores, base: trimmed.base });
+STATS.apply(trimmed);
+assert.equal(JSON.stringify({ total: trimmed.total, correct: trimmed.correct, topicScores: trimmed.topicScores, base: trimmed.base }), snapshot, 'a second fold changes nothing');
+
+/* The mirrors and the streak are not this layer's business. */
+s = blank();
+s.streak = 4;
+s.topicGuessed = { A: 2 };
+s.topicSkipped = { A: 1 };
+s.confAsked = 9;
+s.reviewHistory = [{ topic: 'A', isCorrect: true, ts: start }];
+STATS.apply(s);
+assert.equal(s.streak, 4);
+assert.deepEqual(s.topicGuessed, { A: 2 });
+assert.deepEqual(s.topicSkipped, { A: 1 });
+assert.equal(s.confAsked, 9);
+
+/* Migration from a save written before the checkpoint existed reproduces its
+   counters exactly, including a topic the trimmed log no longer holds. */
+const log = [];
+for (let i = 0; i < 100; i++) log.push({ topic: 'A', isCorrect: i < 60, ts: start + i * 3600000 });
+const legacy = JSON.parse(JSON.stringify({
+  total: 260,
+  correct: 170,
+  topicScores: { A: { total: 240, correct: 150 }, B: { total: 20, correct: 20 } },
+  reviewHistory: log
+}));
+STATS.migrate(legacy);
+assert.deepEqual(legacy.base.byTopic.A, { n: 140, c: 90 }, 'the checkpoint covers what the log dropped');
+assert.deepEqual(legacy.base.byTopic.B, { n: 20, c: 20 }, 'a topic with no log entry is kept');
+assert.equal(legacy.base.n, 160);
+assert.equal(legacy.base.correct, 110);
+STATS.apply(legacy);
+assert.equal(legacy.total, 260, 'migration keeps the saved count');
+assert.equal(legacy.correct, 170);
+assert.deepEqual(legacy.topicScores, { A: { total: 240, correct: 150 }, B: { total: 20, correct: 20 } }, 'migration keeps every topic score');
+assert.deepEqual(legacy.base.days, {}, 'migration trusts the existing log for days');
+
+/* A save that already carries a checkpoint keeps it as it is. */
+const carried = JSON.parse(JSON.stringify({ ...legacy }));
+carried.base.n = 7;
+carried.reviewHistory = [{ topic: 'A', isCorrect: true, ts: start }];
+STATS.migrate(carried);
+assert.equal(carried.base.n, 7, 'an existing checkpoint is not derived again');
+
+/* A log holding more answers than the counters is the one case the fold
+   cannot reproduce; the log wins and nothing goes negative. */
+const reversed = { total: 2, correct: 1, topicScores: { A: { total: 2, correct: 1 } }, reviewHistory: log, base: null };
+STATS.migrate(reversed);
+STATS.apply(reversed);
+assert.equal(reversed.base.n, 0);
+assert.equal(reversed.base.correct, 0);
+assert.equal(reversed.total, 100);
+assert.equal(reversed.correct, 60);
+assert.equal(Number.isNaN(reversed.total), false);
+
+/* Junk in the log never reaches the counters. */
+s = blank();
+s.reviewHistory = [null, {}, { topic: '', isCorrect: true }, { topic: 'A', isCorrect: true }];
+STATS.apply(s);
+assert.equal(s.total, 1, 'only an entry with a topic counts');
+assert.deepEqual(s.topicScores, { A: { total: 1, correct: 1 } });
+assert.equal(STATS.days(s), 0, 'an entry with no timestamp adds no day');
+
+/* The three pages never count by hand again, and carry the current copy. */
+assert.equal(/<\/script/i.test(source), false, 'the module cannot close a page script block');
+for (const page of PAGES) {
+  const html = fs.readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
+  assert.equal(/state\.(total|correct)\s*(\+\+|--|\+=|-=)/.test(html), false, `${page} does not count answers by hand`);
+  assert.equal(/state\.topicScores\[[^\]]+\]\s*\.(total|correct)\s*(\+\+|\+=|-=)/.test(html), false, `${page} does not count topic scores by hand`);
+  assert.equal(html.includes('reviewHistory.slice(-500)'), false, `${page} lets the fold trim the log`);
+  assert.match(html, /IHUB_STATS\.trim\(state\);/, `${page} trims through the layer`);
+  assert.match(html, /base:state\.base/, `${page} saves the checkpoint`);
+  assert.match(html, /IHUB_STATS\.migrate\(state\);/, `${page} migrates the checkpoint`);
+  assert.equal((html.match(/IHUB_STATS\.apply\(state\);/g) || []).length >= 2, true, `${page} applies the fold on load and on every answer`);
+  assert.ok(html.indexOf('/* BEGIN ihub_stats.js') < html.indexOf('IHUB_STATS.apply(state);'), `${page} defines the layer before it uses it`);
+}
+
+assert.deepEqual(
+  inlineLayer({ dir: new URL('..', import.meta.url), module: 'ihub_stats.js', pages: PAGES, check: true }),
+  [],
+  'the three pages carry the current stats copy'
+);
+
+console.log('stats-module: ok');

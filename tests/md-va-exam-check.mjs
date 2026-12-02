@@ -917,6 +917,46 @@ cardChecks(va, 'VA');
 confidenceChecks(md, 'MD');
 confidenceChecks(va, 'VA');
 
+/* A save written before the counter checkpoint loads with the numbers it
+   already showed, and saving it again keeps them: the fold reproduces the
+   counters rather than replacing them. */
+function savedCountersCheck(page, key, label) {
+  const st = page.__state();
+  const tp = page.__bank[0].topic;
+  const other = page.__bank.find((q) => q.topic !== tp).topic;
+  const start = Date.UTC(2026, 0, 1);
+  const log = [];
+  for (let i = 0; i < 40; i++) {
+    log.push({
+      id: 'L' + i, topic: tp, question: 'q' + i, options: {}, correct: 'A', explanation: '',
+      userAnswer: 'A', isCorrect: i % 2 === 0, conf: null, ts: start + i * 60000
+    });
+  }
+  const scores = { [tp]: { total: 620, correct: 420 }, [other]: { total: 20, correct: 10 } };
+  page.localStorage.setItem(key, JSON.stringify({ total: 640, correct: 430, topicScores: scores, reviewHistory: log }));
+  page.load();
+  assert.equal(st.total, 640, label + ' a save from before the checkpoint keeps its total');
+  assert.equal(st.correct, 430, label + ' a save from before the checkpoint keeps its correct count');
+  assert.deepEqual(st.topicScores, scores, label + ' a save from before the checkpoint keeps its topic scores');
+  assert.deepEqual(st.base.days, {}, label + ' the existing log stays the day source');
+  page.statHold.length = 0;
+  page.updateStats();
+  assert.equal(page.document.getElementById('stat-total').textContent, 640, label + ' the header shows the same total');
+  assert.equal(page.document.getElementById('stat-correct').textContent, 430, label + ' the header shows the same correct count');
+  assert.equal(page.document.getElementById('stat-pct').textContent, '67%', label + ' the header shows the same score');
+
+  page.save();
+  const written = JSON.parse(page.localStorage.getItem(key));
+  assert.equal(written.base && written.base.n, 600, label + ' the checkpoint is saved on the next save');
+  assert.equal(written.reviewHistory.length, 40, label + ' the log is saved as it was');
+  page.load();
+  assert.equal(st.total, 640, label + ' a reloaded checkpoint keeps its total');
+  assert.equal(st.correct, 430, label + ' a reloaded checkpoint keeps its correct count');
+  assert.deepEqual(st.topicScores, scores, label + ' a reloaded checkpoint keeps its topic scores');
+}
+savedCountersCheck(md, 'md_exam_v2', 'MD');
+savedCountersCheck(va, 'va_exam_v5', 'VA');
+
 assert.equal(md.FINAL_FULL_SIGNAL, 140);
 assert.equal(md.__finalLen, 140);
 
