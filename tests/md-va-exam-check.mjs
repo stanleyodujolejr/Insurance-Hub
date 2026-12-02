@@ -54,17 +54,19 @@ for (const [name, html] of [['MD', mdHtml], ['VA', vaHtml]]) {
   assert.match(html, /Skipped the prompt: /, name + ' report skip line');
   assert.match(html, /function confCalibration/, name + ' calibration helper');
   assert.match(html, /Said knew it, next try right: /, name + ' calibration report line');
-  assert.match(html, /data-fc-grade="learning">Still learning<\/button>/, name + ' flashcard still learning grade');
-  assert.match(html, /data-fc-grade="guessed">Guessed it<\/button>/, name + ' flashcard guessed grade');
-  assert.match(html, /data-fc-grade="known">Knew it<\/button>/, name + ' flashcard known grade');
+  assert.match(html, /id="fc-no" type="button">Still learning<\/button>/, name + ' flashcard still learning grade');
+  assert.match(html, /id="fc-guess" type="button">Guessed it<\/button>/, name + ' flashcard guessed grade');
+  assert.match(html, /id="fc-yes" type="button">Knew it<\/button>/, name + ' flashcard known grade');
+  assert.equal(html.includes('data-fc-grade'), false, name + ' no dead grade attributes');
   assert.equal(html.includes('>Got it</button>'), false, name + ' the two-way card grade is gone');
-  assert.match(html, /function cardRecord\(t,ok,conf\)/, name + ' card grade takes a confidence');
-  assert.match(html, /r\.lastConf=ok\?\(conf==='guessed'\?'guessed':'knew'\):'learning'/, name + ' card confidence recorded');
+  assert.match(html, /function cardRecord\(t,conf\)/, name + ' card grade takes one confidence');
+  assert.match(html, /r\.lastConf=conf==='known'\?'knew':conf/, name + ' card confidence recorded');
   assert.match(html, /conf==='guessed'\?1:SRS_DAYS\[r\.b\]/, name + ' guessed cards return tomorrow');
   assert.match(html, /fcGrade\('guessed'\);/, name + ' guess button grades a guess');
   assert.match(html, /fcGrade\('known'\);/, name + ' knew button grades a known card');
   assert.equal(/fcGrade\((true|false)\)/.test(html), false, name + ' no two-way grade call left');
-  assert.match(html, /if\(\(window\.innerWidth\|\|0\)>560\)return;/, name + ' card scroll stays on phones');
+  assert.match(html, /if\(!fcDeck\|\|window\.innerWidth>560\)return;/, name + ' card scroll stays on phones');
+  assert.match(html, /padding-bottom:calc\(72px \+ env\(safe-area-inset-bottom\)\)/, name + ' deck reserves one nav height');
 }
 
 function boot(html, stateCode) {
@@ -871,17 +873,16 @@ function cardChecks(page, label) {
   const st = page.__state();
   st.cards = {};
   const term = '__card_probe__';
-  page.cardRecord(term, true, 'known');
+  page.cardRecord(term, 'known');
   assert.equal(page.cardGet(term).b, 1, label + ' a known card advances a box');
   assert.equal(page.cardGet(term).lastConf, 'knew', label + ' a known card records knew');
-  page.cardRecord(term, true, 'guessed');
+  page.cardRecord(term, 'guessed');
   const guess = page.cardGet(term);
   assert.equal(guess.b, 0, label + ' a guessed card starts again');
-  assert.equal(guess.guessed, 1, label + ' a guessed card is counted');
   assert.equal(guess.lastConf, 'guessed', label + ' a guessed card records the guess');
   const day = 86400000;
   assert.ok(guess.due > Date.now() + day - 3600000 && guess.due <= Date.now() + day + 3600000, label + ' a guessed card returns tomorrow');
-  page.cardRecord(term, false, 'learning');
+  page.cardRecord(term, 'learning');
   assert.equal(page.cardGet(term).b, 0, label + ' still learning stays in the first box');
   assert.equal(page.cardGet(term).missed, 1, label + ' still learning counts a miss');
   assert.equal(page.cardGet(term).lastConf, 'learning', label + ' still learning is recorded');
