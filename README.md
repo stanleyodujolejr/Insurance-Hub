@@ -44,6 +44,10 @@ node tools/inline_stats.mjs
 
 `node tools/check.mjs` fails when a copy has drifted and when a page counts answers by hand again.
 
+A record for a question the bank no longer holds is dropped from `state.srs` on load (`IHUB_STATS.prune`). The page can never schedule or show that question again, and the mirrors already counted it toward no topic, but the tracked, mastered, learning and due lines counted the record anyway, so a profile carrying one shows a smaller SRS count after this change. Nothing is dropped unless the page's question map has ids, so a page that failed to load its bank keeps the store. The next save writes the pruned store, and a question added back to the bank starts from a fresh record.
+
+
+
 ## The save, and the backup
 
 `ihub_store.js` is the only code that writes a page's save. A write keeps the copy it replaces in a second slot (`<key>:prev`), a read falls back to that slot when the main one will not parse, and a save that cannot be read at all is left untouched: the page stops writing and says so instead of overwriting it. Starting up no longer deletes a save when a step throws.

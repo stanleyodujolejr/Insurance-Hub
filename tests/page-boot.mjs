@@ -32,6 +32,9 @@ export function bootPage(html, label, options = {}) {
   }
 
   const store = {};
+  /* A save written before the scripts run, so a test can boot a page on a
+     profile it chose. Keys are the page's own storage keys, values strings. */
+  if (options.seed) Object.assign(store, options.seed);
   const localStorage = {
     getItem(k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
     setItem(k, v) { store[k] = String(v); },

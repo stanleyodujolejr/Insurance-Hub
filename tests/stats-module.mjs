@@ -19,7 +19,7 @@ const sandbox = { console };
 vm.runInNewContext(source, sandbox, { filename: 'ihub_stats.js' });
 const STATS = sandbox.IHUB_STATS;
 
-for (const name of ['blankBase', 'dayKey', 'fold', 'mirrors', 'apply', 'migrate', 'trim', 'days']) {
+for (const name of ['blankBase', 'dayKey', 'fold', 'mirrors', 'prune', 'apply', 'migrate', 'trim', 'days']) {
   assert.equal(typeof STATS[name], 'function', `module exposes ${name}`);
 }
 assert.equal(STATS.LIMIT, 500, 'the log keeps its 500 entries');
@@ -115,6 +115,28 @@ assert.deepEqual(STATS.mirrors({ q1: { guessed: 'two' } }, qtopics), { guessed: 
 assert.deepEqual(STATS.mirrors(null, qtopics), { guessed: {}, skipped: {} }, 'a profile with no records has no mirrors');
 assert.deepEqual(STATS.mirrors({ q1: { guessed: 2 } }, (id) => qtopics[id]), { guessed: { T: 2 }, skipped: {} }, 'a lookup function works too');
 
+/* A record whose question left the bank is dropped, because the page cannot
+   schedule or show it and the counts still included it. */
+const srsOnLoad = { srs: { q1: { guessed: 1, b: 2 }, q2: { skips: 2, b: 4 }, gone: { guessed: 9, skips: 9, b: 5 } } };
+assert.equal(STATS.prune(srsOnLoad, qtopics), 1, 'one record for a question that left the bank goes');
+assert.deepEqual(Object.keys(srsOnLoad.srs).sort(), ['q1', 'q2'], 'the bank questions keep their records');
+assert.equal(STATS.prune({ srs: { gone: {} } }, qtopics), 1, 'prune reports what it dropped, not what is left');
+assert.equal(STATS.prune({ srs: { gone: {}, other: {} } }, qtopics), 2, 'every orphan goes, even when none of them is left');
+assert.equal(STATS.prune(null, qtopics), 0, 'no state drops nothing');
+assert.equal(STATS.prune({}, qtopics), 0, 'a profile with no SRS store drops nothing');
+
+/* A page whose bank did not load must keep the schedule it has. */
+const unloaded = { srs: { q1: {}, gone: {} } };
+assert.equal(STATS.prune(unloaded, {}), 0, 'an empty question map drops nothing');
+assert.equal(STATS.prune(unloaded, null), 0, 'no question map drops nothing');
+assert.equal(STATS.prune(unloaded, (id) => qtopics[id]), 0, 'a lookup function is not a full map');
+assert.deepEqual(Object.keys(unloaded.srs).sort(), ['gone', 'q1'], 'nothing went while the bank was missing');
+
+/* The mirrors were already ignoring an orphan, so pruning moves no mirror. */
+const before = JSON.stringify(STATS.mirrors(unloaded.srs, qtopics));
+STATS.prune(unloaded, qtopics);
+assert.equal(JSON.stringify(STATS.mirrors(unloaded.srs, qtopics)), before, 'pruning does not change the derived mirrors');
+
 s = blank();
 s.streak = 4;
 s.confAsked = 9;
@@ -197,6 +219,7 @@ for (const page of PAGES) {
   assert.match(html, /IHUB_STATS\.trim\(state\);/, `${page} trims through the layer`);
   assert.match(html, /base:state\.base/, `${page} saves the checkpoint`);
   assert.match(html, /IHUB_STATS\.migrate\(state\);/, `${page} migrates the checkpoint`);
+  assert.match(html, /IHUB_STATS\.migrate\(state\);IHUB_STATS\.prune\(state,qidTopics\(\)\);/, `${page} drops records whose question left the bank on load`);
   assert.match(html, /IHUB_STATS\.apply\(state,qidTopics\(\)\);/, `${page} applies the fold with the question topics`);
   assert.match(html, /function qidTopics\(/, `${page} maps a question id to its topic`);
   assert.equal((html.match(/IHUB_STATS\.apply\(state,qidTopics\(\)\);/g) || []).length >= 3, true, `${page} applies the fold on load, on every answer and on every repaint`);
