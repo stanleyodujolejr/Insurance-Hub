@@ -1848,12 +1848,17 @@ function syncPayload(c){
   var ds=progDomains().filter(function(d){return d.total>0;}).sort(function(a,b){return a.pct-b.pct;});
   var best=null; eh.forEach(function(x){if(best===null||x.pct>best)best=x.pct;});
   var a7=progSince(7), g7=guessedSince(7), amb=ambiguousQs().length;
-  return {name:c.name,state:COACH_STATE,team:teamCode(),sentAt:Date.now(),
-    summary:{answered:state.total,accuracy:acc,answered7d:progSince(7),daysStudied:progDaysStudied(),
+  var summary={answered:state.total,accuracy:acc,answered7d:progSince(7),daysStudied:progDaysStudied(),
       lastStudied:progLastStudied(),mastered:sc.mastered||0,learning:sc.learning||0,struggling:sc.struggling||0,
       due:sc.due||0,mocks:eh.length,lastMock:eh.length?eh[eh.length-1].pct:null,bestMock:best,
       weakest:ds.length?ds[0].name+' ('+ds[0].pct+'%)':'',cardsMastered:cc.mastered||0,guessed:totalGuessed(),
-      examDate:planGet().date||'',daysLeft:planDaysLeft(),readiness:(readiness()||{}).score,perDay:(planPace()||{}).perDay,coach:!!coachGetKey(),track:trackLabel(),sessions7d:todaySessions7(),guessed7d:g7,guessedRate7d:(a7?Math.round(g7/a7*100):null),ambiguous:amb},
+      examDate:planGet().date||'',daysLeft:planDaysLeft(),readiness:(readiness()||{}).score,perDay:(planPace()||{}).perDay,coach:!!coachGetKey(),track:trackLabel(),sessions7d:todaySessions7(),guessed7d:g7,guessedRate7d:(a7?Math.round(g7/a7*100):null),ambiguous:amb};
+  /* JSON.stringify drops an undefined value, and a dropped key reads in the
+     Sheet as a column that was never sent. Send an explicit null instead, so
+     "no data yet" is a value and not a missing field. */
+  Object.keys(summary).forEach(function(k){if(summary[k]===undefined)summary[k]=null;});
+  return {name:c.name,state:COACH_STATE,team:teamCode(),sentAt:Date.now(),
+    summary:summary,
     result:resSummary(),
     report:progReportText()};
 }
