@@ -3,3 +3,10 @@
 .clasp.json
 .clasprc.json
 node_modules/
+
+# Local screenshot probes and scratch files, never part of a page.
+probe-*.png
+phone-*.png
+sticky-probe-*.png
+patch_confidence.py
+insurance-hub/

@@ -50,7 +50,16 @@ for (const page of PAGES) {
     assert.ok(q.explanation.trim().length >= 40, `${where} explains more than a stub`);
   });
   assert.equal(unknown.size, 0, `${page} topics outside OUTLINE_WEIGHTS: ${[...unknown].join(', ')}`);
-  console.log(`${page}: ${bank.length} questions ok`);
+
+  /* The other direction matters as much: a topic the official outline weights,
+     and the readiness model scores, with nothing to practise in it. MD and VA
+     each carried three such topics (5% and 8% of the outline weight) until
+     they were noticed by hand. */
+  const weighted = [...new Set(outline.flatMap((d) => d.topics))];
+  const empty = weighted.filter((tp) => !bank.some((q) => q.topic === tp));
+  assert.equal(empty.length, 0, `${page} outline topics with no questions: ${empty.join(', ')}`);
+
+  console.log(`${page}: ${bank.length} questions ok, every outline topic covered`);
 }
 
 console.log('bank-check: ok');

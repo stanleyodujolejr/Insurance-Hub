@@ -44,6 +44,34 @@ node tools/inline_stats.mjs
 
 `node tools/check.mjs` fails when a copy has drifted and when a page counts answers by hand again.
 
+## The save, and the backup
+
+`ihub_store.js` is the only code that writes a page's save. A write keeps the copy it replaces in a second slot (`<key>:prev`), a read falls back to that slot when the main one will not parse, and a save that cannot be read at all is left untouched: the page stops writing and says so instead of overwriting it. Starting up no longer deletes a save when a step throws.
+
+A failed write is shown to the student rather than swallowed. The Report tab has **Download backup** and **Restore backup** — a JSON file that can move a save between devices. Restoring asks before replacing anything, and the save it replaces stays in the previous slot.
+
+Edit `ihub_store.js`, never the copy in a page, then rebuild:
+
+```
+node tools/inline_store.mjs
+```
+
+## Practice follows the exam blueprint
+
+`ihub_blueprint.js` allocates a practice set's seats across the official weights in `OUTLINE_WEIGHTS` instead of drawing topics uniformly: Insurance Regulation is 30% of the Maryland exam, so it is 30% of a random-mix set. `plan()` does the allocation (largest remainder, skipping domains with no questions) and `pick()` turns it into questions without duplicates, redistributing any shortfall. Topic, weak-area and due-for-review modes keep their own selection.
+
+`coverage()` is what `tests/bank-check.mjs` uses to fail when a topic the outline weights has no questions at all.
+
+Edit `ihub_blueprint.js`, then rebuild:
+
+```
+node tools/inline_blueprint.mjs
+```
+
+## The answer-length ratchet
+
+`tools/answer-tell.mjs` reports how often the correct option is the longest of the four — a cue a student can answer on without knowing the material. `node tools/check.mjs` runs it with `--ratchet`, which fails when a page gets worse than the ceiling in `tools/answer-tell-baseline.json`. Lower a ceiling with `--write-baseline` as questions are rewritten; it refuses to raise one.
+
 ## Before you push
 
 One command runs every check in the repo:
