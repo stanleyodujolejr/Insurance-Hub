@@ -56,6 +56,18 @@ Edit `ihub_store.js`, never the copy in a page, then rebuild:
 node tools/inline_store.mjs
 ```
 
+## Practice follows the exam blueprint
+
+`ihub_blueprint.js` allocates a practice set's seats across the official weights in `OUTLINE_WEIGHTS` instead of drawing topics uniformly: Insurance Regulation is 30% of the Maryland exam, so it is 30% of a random-mix set. `plan()` does the allocation (largest remainder, skipping domains with no questions) and `pick()` turns it into questions without duplicates, redistributing any shortfall. Topic, weak-area and due-for-review modes keep their own selection.
+
+`coverage()` is what `tests/bank-check.mjs` uses to fail when a topic the outline weights has no questions at all.
+
+Edit `ihub_blueprint.js`, then rebuild:
+
+```
+node tools/inline_blueprint.mjs
+```
+
 ## Before you push
 
 One command runs every check in the repo:
