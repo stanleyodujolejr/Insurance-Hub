@@ -16,6 +16,7 @@ const steps = [
   ['stats module tests', ['tests/stats-module.mjs']],
   ['question banks', ['tests/bank-check.mjs']],
   ['offline assets', ['tests/offline-check.mjs']],
+  ['sync payload', ['tests/sync-payload.mjs']],
   ['MD and VA page suite', ['tests/md-va-exam-check.mjs']],
   ['GA page suite', ['tests/ga-exam-check.mjs']]
 ];
