@@ -20,9 +20,9 @@ const root = new URL('..', import.meta.url);
 const read = (name) => fs.readFileSync(new URL(name, root), 'utf8');
 
 const script = read('apps-script/live/user_progress.gs');
-const start = script.indexOf('var p = JSON.parse');
+const start = script.indexOf('function storeReport(p) {');
 const end = script.indexOf("var log = sheet('Log')");
-assert.ok(start > 0 && end > start, 'user_progress.gs still parses the payload where this check looks');
+assert.ok(start > 0 && end > start, 'user_progress.gs still builds a row where this check looks');
 
 /* Only the handler body that turns a posted payload into a row, so unrelated
    uses of `s.` or `p.` elsewhere in the script cannot leak in. */
@@ -36,6 +36,18 @@ const resultFields = names(/\bres\.([A-Za-z_$][\w$]*)/g);
 assert.ok(topFields.includes('name') && topFields.includes('state'), 'the handler still reads name and state');
 assert.ok(summaryFields.length >= 20, `the handler reads the summary columns (${summaryFields.length})`);
 assert.ok(resultFields.length >= 4, `the handler reads the result columns (${resultFields.length})`);
+
+/* The sync key and the delete op are handled before a row is built, so they are
+   deliberately not payload columns. They are still a contract with the pages. */
+assert.match(script, /getProperty\('SYNC_TOKEN'\)/, 'the script can read the optional SYNC_TOKEN property');
+assert.match(script, /return 'unauthorized'/, 'a wrong key is refused, not ignored');
+assert.match(script, /p\.op \|\| ''\) === 'delete'/, 'a delete op reaches its own path, not the row writer');
+assert.match(script, /\?team=' \+ code \+ \(syncKey/, 'team links carry the key the script checks');
+const del = script.slice(script.indexOf('function deletePerson'), start);
+assert.ok(del.length > 0, 'deletePerson is still there');
+for (const name of ['Latest', 'Results', 'Log']) {
+  assert.ok(del.includes(`'${name}'`), `a delete removes the person from ${name}`);
+}
 
 const PAGES = [
   ['MD_Exam_Prep.html', 'MD'],
@@ -55,6 +67,8 @@ for (const [file, code] of PAGES) {
   }
   assert.equal(payload.state, code, `${code} payload reports its own state`);
   assert.equal(payload.name, 'Check Student', `${code} payload carries the student name`);
+  assert.equal(typeof payload.token, 'string', `${code} payload carries a sync key field, empty without a key`);
+  assert.equal(payload.token, '', `${code} sends no key until the team link gave it one`);
 
   for (const field of summaryFields) {
     assert.ok(has(payload.summary, field),
