@@ -46,7 +46,7 @@ node tools/inline_stats.mjs
 
 A record for a question the bank no longer holds is dropped from `state.srs` on load (`IHUB_STATS.prune`). The page can never schedule or show that question again, and the mirrors already counted it toward no topic, but the tracked, mastered, learning and due lines counted the record anyway, so a profile carrying one shows a smaller SRS count after this change. Nothing is dropped unless the page's question map has ids, so a page that failed to load its bank keeps the store. The next save writes the pruned store, and a question added back to the bank starts from a fresh record.
 
-
+The flashcard store is pruned the same way (`IHUB_STATS.pruneCards`), keyed by term text: a record for a term the deck no longer carries is dropped on load. The card counters walk the deck, so such a record was never counted, but it stayed in the save and would have brought its old schedule back if the term was restored.
 
 ## The save, and the backup
 
