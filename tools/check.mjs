@@ -20,6 +20,7 @@ const steps = [
   ['card orphan sweep', ['tests/cards-prune.mjs']],
   ['store module tests', ['tests/store-module.mjs']],
   ['blueprint module tests', ['tests/blueprint-module.mjs']],
+  ['new state generator', ['tests/new-state.mjs']],
   ['question banks', ['tests/bank-check.mjs']],
   ['answer-length ratchet', ['tools/answer-tell.mjs', '--ratchet']],
   ['offline assets', ['tests/offline-check.mjs']],

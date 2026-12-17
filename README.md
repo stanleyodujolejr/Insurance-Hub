@@ -100,6 +100,37 @@ node tools/inline_blueprint.mjs
 
 `tools/answer-tell.mjs` reports how often the correct option is the longest of the four — a cue a student can answer on without knowing the material. `node tools/check.mjs` runs it with `--ratchet`, which fails when a page gets worse than the ceiling in `tools/answer-tell-baseline.json`. Lower a ceiling with `--write-baseline` as questions are rewritten; it refuses to raise one.
 
+## Adding a new state page
+
+`tools/new_state.mjs` builds a new state exam page from a JSON outline. It copies the MD page so the practice, final exam, coach, sync, print and storage wiring stay the same, swaps in the state content, and refreshes the four shared layers from the current `ihub_*.js` files. The output is still one offline file with no `<script src>`.
+
+`examples/new_state_outline.json` is a small working outline. Copy it and fill in these fields:
+
+- `code`: two capital letters for the state, for example `TX`.
+- `name`: the state name, for example `Texas`.
+- `licensing` (optional): defaults to `Life & Health`.
+- `exam`: `{label, series, scored, unscored, minutes}`. `items`, when set, must equal `scored + unscored`. The template uses a 70% pass mark, so `passPercent` may be left out or set to 70.
+- `topics`: topic groups, each `{group, topics: [{ch, label}]}`. Mark the state law group with `"stateLaw": true`, or leave it unmarked and make it the last group.
+- `outline`: weighted domains `{key, name, weight, items, topics}`. The weights add up to 1 and `items` adds up to `exam.scored`.
+- `bank`: questions `{topic, question, options: {A, B, C, D}, correct, explanation}`. `newBank` is an optional second list appended after `bank`.
+- `glossary` (optional): coach and flashcard entries `{term, aliases, definition}`, or `[term, aliases, definition]` arrays.
+- `chips` (optional): coach starter questions.
+- `storageKey` (optional): the browser save key. Defaults to `<state code lowercased>_exam_v1`.
+- `targetPage` (optional): default output file name, for example `TX_Exam_Prep.html`.
+- `exportTitle` and `subtitle` (optional): override the PDF heading and the header subtitle.
+
+Build the page:
+
+```
+node tools/new_state.mjs --outline states/tx.json
+```
+
+Use `--out path/to/Page.html` to write somewhere else, `--check` to compare an existing output with the outline without writing, and `--force` to replace a file the generator did not make. `--base` selects another template, but only `MD_Exam_Prep.html` (the default) has the expected layout today.
+
+The generator refuses an outline that breaks these rules: unique topics, all topics covered by a question, every question has exactly options A to D and one correct letter, an explanation of 40 or more characters, outline weights that add up to 1, outline items that add up to `exam.scored`, and no old state name or code left in the page outside the shared layers. `node tests/new-state.mjs` checks the generator against the sample outline.
+
+When the page is ready, add it to `index.html` and add a step for it in `tools/check.mjs` by hand.
+
 ## Before you push
 
 One command runs every check in the repo:
