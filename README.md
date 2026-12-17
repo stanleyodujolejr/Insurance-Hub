@@ -108,7 +108,7 @@ One command runs every check in the repo:
 node tools/check.mjs
 ```
 
-It checks the generated confidence and stats copies, the inliner, confidence and stats module tests, the question banks, the offline asset rule, and both page suites. To run it automatically before each push:
+It checks the generated confidence and stats copies, the inliner, confidence and stats module tests, the question banks, the answer-length ratchet, the offline asset rule, the card and SRS orphan sweeps, and both page suites. To run it automatically before each push:
 
 ```
 git config core.hooksPath tools/hooks
