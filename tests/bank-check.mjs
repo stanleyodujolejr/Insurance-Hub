@@ -25,6 +25,12 @@ for (const page of PAGES) {
   const html = fs.readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
   const bankLine = declaration(html, 'BANK');
   const bank = JSON.parse(bankLine.slice('const BANK='.length, bankLine.lastIndexOf('];') + 1));
+  /* MD and VA append a NEW_BANK after BANK. Include it so appended items get
+     the same option, explanation and topic checks. */
+  const extraLine = html.split('\n').find((row) => row.startsWith('const NEW_BANK='));
+  if (extraLine) {
+    bank.push(...JSON.parse(extraLine.slice('const NEW_BANK='.length, extraLine.lastIndexOf('];') + 1)));
+  }
   /* OUTLINE_WEIGHTS is JavaScript rather than JSON (MD and VA use single
      quotes), so evaluate the one declaration instead of parsing it. */
   const outline = vm.runInNewContext(declaration(html, 'OUTLINE_WEIGHTS') + '\nOUTLINE_WEIGHTS');
