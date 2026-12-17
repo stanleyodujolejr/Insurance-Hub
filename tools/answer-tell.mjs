@@ -59,6 +59,12 @@ function readPage(file) {
   const html = fs.readFileSync(path.join(root, file), 'utf8');
   const line = declaration(html, 'BANK');
   const bank = JSON.parse(line.slice('const BANK='.length, line.lastIndexOf('];') + 1));
+  /* MD and VA append a NEW_BANK after BANK. Include it so the ratchet
+     measures every question the page shows. */
+  const extra = html.split('\n').find((row) => row.startsWith('const NEW_BANK='));
+  if (extra) {
+    bank.push(...JSON.parse(extra.slice('const NEW_BANK='.length, extra.lastIndexOf('];') + 1)));
+  }
   const outline = vm.runInNewContext(declaration(html, 'OUTLINE_WEIGHTS') + '\nOUTLINE_WEIGHTS');
   return { bank, outline };
 }
