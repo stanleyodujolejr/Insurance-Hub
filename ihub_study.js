@@ -545,7 +545,7 @@ var IHUB_STUDY = (function () {
         var card = cards[i];
         var has = card.querySelector ? card.querySelector('[data-audio-read]') : null;
         if (!has) {
-          var b = make('button', 'st-audio-btn', '&#128263; Read question');
+          var b = make('button', 'st-audio-btn', '&#128266; Read question');
           if (b) {
             try {
               b.type = 'button';
@@ -863,6 +863,7 @@ var IHUB_STUDY = (function () {
     var d = drillMap();
     var was = d[id];
     drillAfter(d, id, ok);
+    if (d[id] !== was) saveNow();
     if (st && st.mode === 'drill') {
       if (ok && d[id] === 1) {
         if (MODE_SINGLE && typeof practiceSet !== 'undefined' && practiceSet && practiceSet.qs) {
@@ -903,8 +904,15 @@ var IHUB_STUDY = (function () {
           var raw = null;
           try { raw = (typeof SK !== 'undefined' && typeof IHUB_STORE !== 'undefined') ? IHUB_STORE.read(SK) : null; } catch (e) {}
           if (!st.drill || typeof st.drill !== 'object') st.drill = {};
-          seedDrill(st.drill, st.reviewHistory || []);
           var saved = raw && raw.ok && raw.data ? raw.data : {};
+          var sd = saved.drill && typeof saved.drill === 'object' ? saved.drill : null;
+          if (sd) {
+            Object.keys(sd).forEach(function (k) {
+              var v = sd[k] | 0;
+              st.drill[k] = v < 0 ? 0 : (v > 2 ? 2 : v);
+            });
+          }
+          seedDrill(st.drill, st.reviewHistory || []);
           st.deck = Array.isArray(saved.deck) ? saved.deck : [];
           st.quizLog = Array.isArray(saved.quizLog) ? saved.quizLog : [];
           mergeDeckGlossary(st.deck);

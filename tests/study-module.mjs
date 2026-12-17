@@ -175,6 +175,7 @@ assert.equal((ST.examSheet({ code: 'XX', name: 'Nowhere' }).match(/st-sheet-list
       { question: 'A correct answer from before', topic: 't1', isCorrect: true, ts: day(1) },
       { question: 'Missed question one', topic: 't1', isCorrect: false, ts: day(2) }
     ],
+    drill: { 'Saved half-cleared item': 1, 'Saved cleared item': 2, 'Saved wild count': 7 },
     deck: [['Saved card', '', 'Saved definition']]
   };
   const sandbox = { console, document, alert: (m) => alerts.push(String(m)), confirm: () => confirmResult, IHUB_STORE: { read: () => ({ ok: true, data: savedData }) }, setTimeout: () => 0 };
@@ -184,12 +185,12 @@ assert.equal((ST.examSheet({ code: 'XX', name: 'Nowhere' }).match(/st-sheet-list
     var SK='test', COACH_STATE='MD', COACH_STATE_NAME='Maryland', ALL_TOPICS=['t1','t2'];
     var COACH_G=[['Base term','','Base def']];
     var BANK=(function(){ var a=[]; for(var i=1;i<=10;i++) a.push({topic:'t1',question:'Topic one question number '+i,options:{A:'a',B:'b',C:'c',D:'d'},correct:'A'}); a.push({topic:'t1',question:'Missed question one',options:{A:'a',B:'b',C:'c',D:'d'},correct:'A'}); a.push({topic:'t2',question:'Other topic question',options:{A:'a',B:'b',C:'c',D:'d'},correct:'B'}); return a; })();
-    var QDB={}, practiceSet={qs:[],i:0,done:[],uid:1}, rendered=null, saves=0;
+    var QDB={}, practiceSet={qs:[],i:0,done:[],uid:1}, rendered=null, saves=0, lastSavedDrill='';
     var state={mode:'random',selectedTopic:null,total:0,reviewHistory:[],drill:{},deck:[],quizLog:[]};
     function trackTopics(){return ['t1','t2'];}
     function trackDef(){return {items:140,minutes:150,label:'Life & Health'};}
     function saveData(){return {total:state.total};}
-    function save(){saves++;}
+    function save(){saves++; lastSavedDrill=JSON.stringify(saveData().drill);}
     function load(){var r=IHUB_STORE.read(SK); if(!r||!r.ok)return; var p=r.data; state.total=p.total||0; state.reviewHistory=p.reviewHistory||[];}
     function clearAll(){if(!confirm('sure?'))return; state={mode:'random',selectedTopic:null,total:0,reviewHistory:[],drill:{},deck:[],quizLog:[]};}
     function renderQs(qs,label){rendered={qs:qs,label:label}; QDB={}; qs.forEach(function(q,i){QDB[i]=q;}); practiceSet.qs=qs.slice(); practiceSet.i=0; practiceSet.done=[];}
@@ -210,6 +211,9 @@ assert.equal((ST.examSheet({ code: 'XX', name: 'Nowhere' }).match(/st-sheet-list
   sandbox.load();
   assert.equal(sandbox.state.drill['Missed question one'], 0, 'load seeds a missed question at zero');
   assert.equal(sandbox.state.drill['A correct answer from before'], undefined, 'load does not seed right answers');
+  assert.equal(sandbox.state.drill['Saved half-cleared item'], 1, 'load restores a half-cleared drill count');
+  assert.equal(sandbox.state.drill['Saved cleared item'], 2, 'load keeps a cleared item out of the drill');
+  assert.equal(sandbox.state.drill['Saved wild count'], 2, 'load caps a saved drill count at two');
   assert.ok(sandbox.COACH_G.some((g) => g[0] === 'Saved card'), 'load merges saved deck cards');
   assert.equal(Array.isArray(sandbox.saveData().quizLog), true, 'saveData carries the quiz log');
   assert.equal(sandbox.saveData().drill['Missed question one'], 0, 'saveData carries drill counts');
@@ -229,11 +233,14 @@ assert.equal((ST.examSheet({ code: 'XX', name: 'Nowhere' }).match(/st-sheet-list
   assert.equal(sandbox.state.reviewHistory.length, histLen, 'a second click on the same options is ignored');
   answer('A', 0);
   assert.equal(sandbox.state.drill['Missed question one'], 1);
+  assert.equal(JSON.parse(sandbox.lastSavedDrill)['Missed question one'], 1, 'the first correct answer saves the drill count at once');
   assert.equal(sandbox.practiceSet.qs.length, 2, 'one correct answer puts the question at the end again');
   answer('A', 0);
   assert.equal(sandbox.state.drill['Missed question one'], 2, 'two correct in a row clears the question');
+  assert.equal(JSON.parse(sandbox.lastSavedDrill)['Missed question one'], 2, 'the cleared count is saved at once');
   answer('B', 0);
   assert.equal(sandbox.state.drill['Missed question one'], 0, 'a later wrong answer puts it back in the drill');
+  assert.equal(JSON.parse(sandbox.lastSavedDrill)['Missed question one'], 0, 'a wrong answer saves the reset count at once');
 
   sandbox.state.mode = 'topic';
   sandbox.state.selectedTopic = 't1';
