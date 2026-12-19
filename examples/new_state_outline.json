@@ -1,0 +1,188 @@
+{
+  "code": "XX",
+  "name": "Example State",
+  "licensing": "Life & Health",
+  "storageKey": "xx_exam_v1",
+  "exam": {
+    "label": "Life & Health",
+    "series": "Demo Series 00-00",
+    "scored": 8,
+    "unscored": 2,
+    "minutes": 20,
+    "passPercent": 70
+  },
+  "topics": [
+    {
+      "group": "CORE INSURANCE — CH. 1–2",
+      "topics": [
+        { "ch": "Ch. 1", "label": "Core insurance concepts" },
+        { "ch": "Ch. 2", "label": "Policy provisions and riders" }
+      ]
+    },
+    {
+      "group": "EXAMPLE STATE LAWS",
+      "stateLaw": true,
+      "topics": [
+        { "ch": "XX", "label": "Example State licensing rules" },
+        { "ch": "XX", "label": "Example State consumer protections" }
+      ]
+    }
+  ],
+  "outline": [
+    {
+      "key": "1",
+      "name": "Example State Regulation (incl. XX state law)",
+      "weight": 0.4,
+      "items": 3,
+      "topics": ["Example State licensing rules", "Example State consumer protections"]
+    },
+    {
+      "key": "2",
+      "name": "General Insurance",
+      "weight": 0.6,
+      "items": 5,
+      "topics": ["Core insurance concepts", "Policy provisions and riders"]
+    }
+  ],
+  "bank": [
+    {
+      "topic": "Core insurance concepts",
+      "question": "In insurance, risk is best described as:",
+      "options": {
+        "A": "A guarantee that no loss will ever happen",
+        "B": "The chance that a loss will happen",
+        "C": "A refund of unused premium",
+        "D": "A type of savings account"
+      },
+      "correct": "B",
+      "explanation": "Risk is the chance of loss. Insurance transfers that chance to a group through pooling; it does not remove every loss."
+    },
+    {
+      "topic": "Core insurance concepts",
+      "question": "Which rule requires a person to have a financial reason to insure another person's life?",
+      "options": {
+        "A": "Insurable interest",
+        "B": "Utmost good faith",
+        "C": "Subrogation",
+        "D": "Warranty"
+      },
+      "correct": "A",
+      "explanation": "Insurable interest means the buyer would suffer a financial loss if the insured person died. It must exist when the policy starts."
+    },
+    {
+      "topic": "Core insurance concepts",
+      "question": "The tendency of people with higher risk to buy insurance more often than lower risks is called:",
+      "options": {
+        "A": "The law of large numbers",
+        "B": "Reinsurance",
+        "C": "Adverse selection",
+        "D": "Indemnity"
+      },
+      "correct": "C",
+      "explanation": "Adverse selection is the pressure from higher-risk buyers seeking coverage. Underwriting and waiting periods help control it."
+    },
+    {
+      "topic": "Policy provisions and riders",
+      "question": "The period in which an insurer may contest a life policy for a material misstatement is called the:",
+      "options": {
+        "A": "Free look period",
+        "B": "Contestable period",
+        "C": "Grace period",
+        "D": "Waiting period"
+      },
+      "correct": "B",
+      "explanation": "The contestable period usually lasts two years from issue. After it ends, the insurer cannot void the policy for an innocent misstatement."
+    },
+    {
+      "topic": "Policy provisions and riders",
+      "question": "A rider that pays an extra amount when the insured dies from an accident is called a:",
+      "options": {
+        "A": "Waiver of premium rider",
+        "B": "Guaranteed insurability rider",
+        "C": "Living benefit rider",
+        "D": "Accidental death benefit rider"
+      },
+      "correct": "D",
+      "explanation": "An accidental death benefit rider adds to the face amount when death results from an accident, usually within 90 days of the injury."
+    },
+    {
+      "topic": "Policy provisions and riders",
+      "question": "A life policy that lapses during the grace period stays in force for a grace period of:",
+      "options": {
+        "A": "30 or 31 days",
+        "B": "10 days",
+        "C": "7 days",
+        "D": "60 days"
+      },
+      "correct": "A",
+      "explanation": "Life policies give a grace period of 30 or 31 days after the due date. The policy stays in force while the premium is still unpaid."
+    },
+    {
+      "topic": "Example State licensing rules",
+      "question": "Under the example state rules, how many continuing education hours must a resident producer complete each renewal period?",
+      "options": {
+        "A": "8 hours",
+        "B": "12 hours",
+        "C": "20 hours",
+        "D": "40 hours"
+      },
+      "correct": "C",
+      "explanation": "This sample outline sets 20 hours per renewal period, with at least 4 of those hours in ethics. The rule is invented for the demo."
+    },
+    {
+      "topic": "Example State consumer protections",
+      "question": "Under the example state replacement rule, a producer must give the applicant a notice that describes:",
+      "options": {
+        "A": "The new policy's ratings only",
+        "B": "The effects of replacing the old policy",
+        "C": "The producer's commission",
+        "D": "The insurer's loss ratio"
+      },
+      "correct": "B",
+      "explanation": "A replacement notice tells the buyer what will change, such as lost cash value and new surrender charges, before the old policy is dropped."
+    }
+  ],
+  "newBank": [
+    {
+      "topic": "Example State licensing rules",
+      "question": "Under the example state rules, who must hold a producer license?",
+      "options": {
+        "A": "Anyone who sells insurance for a commission",
+        "B": "Only the insurer's officers",
+        "C": "Only producers who sell life insurance",
+        "D": "Anyone who receives a quote from an insurer"
+      },
+      "correct": "A",
+      "explanation": "The example rule requires a license for anyone who sells, solicits or negotiates insurance for a commission. Buyers and officers acting as buyers do not need one."
+    },
+    {
+      "topic": "Example State consumer protections",
+      "question": "The example state unfair trade practices rule bans an insurer from:",
+      "options": {
+        "A": "Publishing its financial rating",
+        "B": "Paying claims on time",
+        "C": "Misrepresenting policy terms to a buyer",
+        "D": "Offering a discount for annual payment"
+      },
+      "correct": "C",
+      "explanation": "A misrepresentation of policy terms is an unfair trade practice. The rule bans false or misleading statements about coverage or dividends."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "Example licensing rule",
+      "aliases": "example license|demo license",
+      "definition": "A demo rule for this sample outline. It exists to show how glossary entries in the outline reach the coach and flashcard deck."
+    },
+    {
+      "term": "Example free look",
+      "aliases": "example free look period",
+      "definition": "A demo rule that gives the buyer a set number of days to return a new policy for a full refund of premium."
+    }
+  ],
+  "chips": [
+    "What is insurable interest?",
+    "Example free look",
+    "Adverse selection example"
+  ]
+}
