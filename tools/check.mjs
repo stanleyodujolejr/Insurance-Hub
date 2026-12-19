@@ -13,6 +13,8 @@ const steps = [
   ['inline stats copies', ['tools/inline_stats.mjs', '--check']],
   ['inline store copies', ['tools/inline_store.mjs', '--check']],
   ['inline blueprint copies', ['tools/inline_blueprint.mjs', '--check']],
+  ['inline study copies', ['tools/inline_study.mjs', '--check']],
+  ['study module tests', ['tests/study-module.mjs']],
   ['inliner tests', ['tests/inline-confidence.mjs']],
   ['confidence module tests', ['tests/confidence-module.mjs']],
   ['stats module tests', ['tests/stats-module.mjs']],
