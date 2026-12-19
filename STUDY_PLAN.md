@@ -11,7 +11,7 @@ This plan is the Maryland and Virginia handoff. It is not the Georgia practice a
 
 Passing is not about hours logged. Three things move the needle, and this plan is built from only those three:
 
-1. **Retrieval, not re-reading.** Answering questions beats reviewing notes. You already have 296 (MD) and 366 (VA) explained questions.
+1. **Retrieval, not re-reading.** Answering questions beats reviewing notes. You already have 320 (MD) and 391 (VA) explained questions.
 2. **Spending your time where you're weak.** Most people re-drill what they're already good at because it feels better. The progress report exists to stop that.
 3. **A deadline someone else can see.** Studying alone with no check-in is where most licensing attempts quietly die.
 
