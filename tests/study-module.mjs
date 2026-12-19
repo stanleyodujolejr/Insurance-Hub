@@ -149,13 +149,16 @@ assert.equal((ST.examSheet({ code: 'XX', name: 'Nowhere' }).match(/st-sheet-list
   const els = {};
   const makeEl = (tag) => {
     const o = {
-      tagName: tag || 'div', style: {}, dataset: {}, className: '', innerHTML: '', textContent: '', value: '', hidden: false,
+      tagName: tag || 'div', style: {}, dataset: {}, className: '', innerHTML: '', textContent: '', value: '', hidden: false, inert: false,
       children: [], parentNode: null,
       classList: { _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); }, contains(c) { return this._s.has(c); } },
       appendChild(c) { this.children.push(c); c.parentNode = this; return c; },
       insertBefore(c) { this.children.unshift(c); c.parentNode = this; return c; },
       removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); c.parentNode = null; return c; },
-      setAttribute() {}, getAttribute() { return null; }, querySelector() { return null; }, querySelectorAll() { return []; },
+      _attrs: {},
+      setAttribute(k, v) { this._attrs[k] = String(v); }, removeAttribute(k) { delete this._attrs[k]; },
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+      querySelector() { return null; }, querySelectorAll() { return []; },
       addEventListener() {}, focus() {}
     };
     Object.defineProperty(o, 'id', { get() { return this._id || ''; }, set(v) { this._id = v; els[v] = o; } });
@@ -178,9 +181,11 @@ assert.equal((ST.examSheet({ code: 'XX', name: 'Nowhere' }).match(/st-sheet-list
     drill: { 'Saved half-cleared item': 1, 'Saved cleared item': 2, 'Saved wild count': 7 },
     deck: [['Saved card', '', 'Saved definition']]
   };
-  const sandbox = { console, document, alert: (m) => alerts.push(String(m)), confirm: () => confirmResult, IHUB_STORE: { read: () => ({ ok: true, data: savedData }) }, setTimeout: () => 0 };
+  let quizTick = null;
+  const sandbox = { console, document, alert: (m) => alerts.push(String(m)), confirm: () => confirmResult, IHUB_STORE: { read: () => ({ ok: true, data: savedData }) }, setTimeout: () => 0, setInterval: (fn) => { quizTick = fn; return 1; }, clearInterval: () => { quizTick = null; } };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
+  vm.runInContext('var __realNow = Date.now; var __offset = 0; Date.now = function () { return __realNow() + __offset; };', sandbox);
   vm.runInContext(`
     var SK='test', COACH_STATE='MD', COACH_STATE_NAME='Maryland', ALL_TOPICS=['t1','t2'];
     var COACH_G=[['Base term','','Base def']];
@@ -258,6 +263,52 @@ assert.equal((ST.examSheet({ code: 'XX', name: 'Nowhere' }).match(/st-sheet-list
   const afterQuiz = sandbox.state.reviewHistory.length;
   answer('B', 0);
   assert.equal(sandbox.state.reviewHistory.length, afterQuiz, 'answers after the quiz ends are ignored');
+
+  /* The 10-minute timeout locks the question container with inert, and Retake or Close unlocks it. */
+  M.startQuiz('t1');
+  const con = els['questions-container'];
+  assert.equal(typeof quizTick, 'function', 'the quiz starts a timer tick');
+  assert.equal(con.getAttribute('inert'), null, 'a running quiz is not inert');
+  assert.equal(con.inert, false);
+  const tickFn = quizTick;
+  const retryBtn = makeEl('button'); retryBtn.id = 'quiz-retry';
+  const closeBtn = makeEl('button'); closeBtn.id = 'quiz-close';
+  const logBeforeExpiry = sandbox.state.quizLog.length;
+  sandbox.__offset += 601000;
+  tickFn();
+  assert.equal(con.getAttribute('inert'), '', 'time up puts inert on the question container');
+  assert.equal(con.inert, true, 'time up makes the question container inert');
+  assert.equal(con.style.pointerEvents, 'none');
+  assert.match(els['quiz-bar'].innerHTML, /Time is up\./);
+  assert.equal(sandbox.state.quizLog.length, logBeforeExpiry + 1, 'time up saves the quiz result');
+  assert.equal(sandbox.state.quizLog[sandbox.state.quizLog.length - 1].total, 10);
+  assert.equal(sandbox.state.quizLog[sandbox.state.quizLog.length - 1].passed, false);
+  tickFn();
+  assert.equal(sandbox.state.quizLog.length, logBeforeExpiry + 1, 'a second tick after time up saves nothing more');
+
+  retryBtn.onclick();
+  assert.equal(con.getAttribute('inert'), null, 'Retake removes inert');
+  assert.equal(con.inert, false, 'Retake makes the question container usable again');
+  assert.equal(con.style.pointerEvents, '');
+  assert.match(els['quiz-bar'].innerHTML, /10:00/);
+  assert.equal(sandbox.rendered.qs.length, 10, 'Retake starts a fresh 10-question quiz');
+
+  const retryTick = quizTick;
+  sandbox.__offset += 601000;
+  retryTick();
+  assert.equal(con.getAttribute('inert'), '', 'time up puts inert back on the retaken quiz');
+  assert.equal(con.inert, true);
+  closeBtn.onclick();
+  assert.equal(con.getAttribute('inert'), null, 'Close removes inert');
+  assert.equal(con.inert, false, 'Close makes the question container usable again');
+  assert.equal(con.style.pointerEvents, '');
+  assert.equal(els['quiz-bar'].style.display, 'none');
+  assert.equal(els['quiz-bar'].innerHTML, '');
+  M.startQuiz('t1');
+  assert.equal(con.inert, false, 'a new quiz after Close is not inert');
+  assert.equal(con.getAttribute('inert'), null);
+  assert.match(els['quiz-bar'].innerHTML, /10:00/);
+  assert.equal(sandbox.rendered.qs.length, 10);
 
   M.openExamDay();
   assert.equal(els['exam-day-ov'].style.display, 'flex');
