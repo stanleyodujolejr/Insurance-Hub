@@ -1536,6 +1536,8 @@ var IHUB_BLUEPRINT = (function () {
  *   - Print styles for the review list and the exam-day sheet.
  *   - Deck packs: export and import cards as a JSON file.
  *   - Exam-day mode: a one-page checklist and 10-minute recall sheet.
+ *   - Daily review queue: missed and guessed questions on a spaced schedule.
+ *   - Weakest-topic drill from the readiness view, until the topic is ready.
  *
  * The page code declares its functions as globals. This layer wraps a few of
  * them in mount(), which each page calls just before boot(). Every wrapper
@@ -1650,6 +1652,11 @@ var IHUB_STUDY = (function () {
       else review++;
     });
     var h = '<div class="st-sum">' + ready + ' ready &middot; ' + review + ' to review &middot; ' + none + ' not started</div>';
+    var weak = weakestTopic(rows);
+    if (weak) {
+      h += '<div class="st-weak-cta"><span>Weakest topic: <b>' + esc(weak.topic) + '</b> &middot; ' + weak.pct + '% (' + weak.correct + '/' + weak.n + ')</span>'
+        + '<button type="button" class="st-btn st-sm st-wdrill" data-topic="' + esc(weak.topic) + '">Drill weakest topic</button></div>';
+    }
     h += '<div class="st-ready-list">';
     rows.forEach(function (r) {
       var label = r.n ? (r.ready ? 'Ready' : 'Review') + ' &middot; ' + r.pct + '% (' + r.correct + '/' + r.n + ')' : 'Not started';
@@ -1728,11 +1735,23 @@ var IHUB_STUDY = (function () {
     return h;
   }
 
+  function wireWeakButtons() {
+    try {
+      var btns = document.querySelectorAll ? document.querySelectorAll('#prog-body .st-wdrill') : [];
+      for (var i = 0; i < btns.length; i++) {
+        (function (b) {
+          b.onclick = function () { startWeakDrill(b.getAttribute('data-topic') || ''); };
+        })(btns[i]);
+      }
+    } catch (e) {}
+  }
+
   function appendProgress() {
     var body = byId('prog-body');
     if (!body) return;
     var extra = progressExtra();
     try { body.innerHTML = String(body.innerHTML || '') + extra; } catch (e) {}
+    wireWeakButtons();
   }
 
   /* ---------- 1. Missed-question drill ---------- */
@@ -2375,6 +2394,257 @@ var IHUB_STUDY = (function () {
     } catch (e) {}
   }
 
+  /* ---------- 9. Daily smart review queue ---------- */
+
+  var DAILY_SIZE = 12;
+  var DAY_MS = 86400000;
+  var DAILY_KNOWN_DAYS = [3, 7, 14, 30];
+  var DAILY_GUESS_DAYS = 1;
+  var DAILY_MISS_DAYS = 0;
+
+  function historyNow() {
+    var st = null;
+    try { st = state; } catch (e) {}
+    return (st && st.reviewHistory) || [];
+  }
+
+  /* A question back after a known answer waits longer with each known answer in
+     a row: 3, 7, 14, then 30 days. Each extra miss or guess halves the wait. */
+  function dailyKnownDays(streak, misses, guesses) {
+    var base = DAILY_KNOWN_DAYS[Math.min(streak, DAILY_KNOWN_DAYS.length) - 1];
+    var weak = Math.max(0, (misses || 0) + (guesses || 0) - 1);
+    var days = base;
+    for (var i = 0; i < weak && days > 1; i++) days = Math.max(1, Math.round(days / 2));
+    return days;
+  }
+
+  /* The next schedule state for one answer: a miss is due the same day, a guess
+     or skipped prompt the next day, and a known answer later. */
+  function dailyNext(prev, r) {
+    var p = prev || { streak: 0, misses: 0, guesses: 0, due: 0 };
+    if (!r || typeof r.ts !== 'number' || !isFinite(r.ts)) return p;
+    var out = { streak: p.streak || 0, misses: p.misses || 0, guesses: p.guesses || 0, due: p.due || 0 };
+    if (!r.isCorrect) {
+      out.misses++;
+      out.streak = 0;
+      out.due = r.ts + DAILY_MISS_DAYS * DAY_MS;
+    } else if (r.conf === 'guessed' || r.conf === 'skipped') {
+      out.guesses++;
+      out.streak = 0;
+      out.due = r.ts + DAILY_GUESS_DAYS * DAY_MS;
+    } else {
+      out.streak++;
+      out.due = r.ts + dailyKnownDays(out.streak, out.misses, out.guesses) * DAY_MS;
+    }
+    return out;
+  }
+
+  /* Rebuild the schedule from the answer log. Only questions missed, guessed or
+     skipped before are tracked, and only those due now come back. */
+  function dailyDue(history, bank, now) {
+    now = now || Date.now();
+    var by = {};
+    (history || []).forEach(function (r) {
+      if (!r || !r.question) return;
+      var id = stem(r);
+      if (!id) return;
+      by[id] = dailyNext(by[id], r);
+    });
+    var topics = topicsNow();
+    var out = [];
+    (bank || []).forEach(function (q) {
+      if (!q) return;
+      var r = by[stem(q)];
+      if (!r || (!r.misses && !r.guesses)) return;
+      if (r.due > now) return;
+      if (topics.length && topics.indexOf(q.topic) < 0) return;
+      out.push({ q: q, r: r });
+    });
+    out.sort(function (a, b) {
+      var wa = a.r.misses * 2 + a.r.guesses, wb = b.r.misses * 2 + b.r.guesses;
+      if (wa !== wb) return wb - wa;
+      return (a.r.due || 0) - (b.r.due || 0);
+    });
+    return out;
+  }
+
+  function dailyQueue(history, bank, now) {
+    return dailyDue(history, bank, now).slice(0, DAILY_SIZE).map(function (x) { return x.q; });
+  }
+
+  function paintDaily() {
+    var btn = byId('daily-start');
+    var info = byId('daily-info');
+    if (!btn && !info) return;
+    var n = 0;
+    try { n = dailyDue(historyNow(), bankQs(), Date.now()).length; } catch (e) {}
+    if (btn) {
+      btn.disabled = n === 0;
+      btn.className = n ? 'st-btn' : 'st-btn st-btn-plain st-done';
+      btn.innerHTML = n ? '&#128197; Daily review' : '&#10003; Daily review done';
+    }
+    if (info) {
+      if (n) {
+        var k = Math.min(n, DAILY_SIZE);
+        info.innerHTML = n + ' due today &middot; ' + k + ' question' + (k === 1 ? '' : 's') + ', about 10 minutes';
+      } else {
+        info.innerHTML = 'Nothing due today. Check back tomorrow.';
+      }
+    }
+  }
+
+  /* Move to the practice tab in a study-layer mode, with no page mode active. */
+  function enterPractice(m) {
+    var st = null;
+    try { st = state; } catch (e) {}
+    if (st) st.mode = m;
+    setActiveModeBtn('');
+    try { byId('topic-section').style.display = 'none'; } catch (e) {}
+    try { byId('weak-info').style.display = 'none'; } catch (e) {}
+    try { byId('quiz-ctl').style.display = 'none'; } catch (e) {}
+    try { if (typeof switchTab === 'function') switchTab('practice'); } catch (e) {}
+  }
+
+  function startDaily() {
+    try {
+      cancelQuiz();
+      clearDrillPending();
+      closeWeakDrill();
+      enterPractice('daily');
+      var qs = dailyQueue(historyNow(), bankQs(), Date.now());
+      var con = byId('questions-container');
+      if (!qs.length) {
+        if (con) con.innerHTML = '<div class="st-empty">Daily review is done. Nothing is due today. Miss or guess a question and it comes back here on schedule.</div>';
+        paintDaily();
+        return;
+      }
+      if (!MODE_SINGLE && con) con.innerHTML = '';
+      renderQsSafe(qs, 'Daily review · ' + qs.length + ' questions · about 10 minutes');
+      paintDaily();
+    } catch (e) { console.error('Study daily review failed:', e); }
+  }
+
+  /* ---------- 10. Weakest-topic drill ---------- */
+
+  var WEAK_ROUND = 10;
+  var weakDrill = null;
+
+  /* The weakest topic in a readiness table: not ready yet, at least one try,
+     lowest accuracy first, then the one with more tries. */
+  function weakestTopic(rows) {
+    var out = null;
+    (rows || []).forEach(function (r) {
+      if (!r || r.ready || !r.n) return;
+      if (!out || r.pct < out.pct || (r.pct === out.pct && r.n > out.n)) out = r;
+    });
+    return out;
+  }
+
+  function weakRow(topic) {
+    return readinessRows([topic], historyNow())[0] || null;
+  }
+
+  function weakChange(before, after) {
+    if (!before || !after) return '';
+    var a = before.pct + '% (' + before.correct + '/' + before.n + ')';
+    var b = after.pct + '% (' + after.correct + '/' + after.n + ')';
+    return a + ' to ' + b + (after.ready && !before.ready ? ' &middot; Ready' : '');
+  }
+
+  function paintWeakDrill() {
+    var bar = byId('weak-drill');
+    if (!bar) return;
+    var wd = weakDrill;
+    if (!wd) {
+      try { bar.style.display = 'none'; bar.innerHTML = ''; bar.className = 'st-quizbar st-weakbar'; } catch (e) {}
+      return;
+    }
+    var now = wd.now || weakRow(wd.topic) || wd.start;
+    var cls = 'st-quizbar st-weakbar';
+    var h = '';
+    if (wd.done) {
+      cls += wd.end === 'pass' ? ' st-pass' : ' st-wout';
+      h += '<b>' + (wd.end === 'pass' ? 'Pass mark reached' : 'Ran out of questions') + '</b>'
+        + ' <span class="st-q-meta">' + esc(wd.topic) + ' &middot; ' + wd.asked + ' answered, ' + wd.correct + ' right &middot; topic ' + weakChange(wd.start, now) + '</span>'
+        + ' <button type="button" class="st-btn st-sm st-btn-plain" id="weak-close">Close</button>';
+    } else {
+      h += '<b>Weak drill &middot; ' + esc(wd.topic) + '</b>'
+        + ' <span class="st-q-meta">' + wd.asked + ' answered &middot; ' + wd.correct + ' right &middot; topic ' + now.pct + '% (' + now.correct + '/' + now.n + ') &middot; goal ' + READY_MIN_PCT + '% with at least ' + READY_MIN_TRIES + ' tries</span>';
+      if (wd.roundDone) h += ' <button type="button" class="st-btn st-sm" id="weak-continue">Continue drill (' + wd.queue.length + ' left)</button>';
+      h += ' <button type="button" class="st-btn st-sm st-btn-plain" id="weak-close">Close</button>';
+    }
+    try { bar.className = cls; bar.style.display = 'block'; bar.innerHTML = h; } catch (e) {}
+    var cont = byId('weak-continue');
+    if (cont) cont.onclick = function () { serveWeakRound(); };
+    var cl = byId('weak-close');
+    if (cl) cl.onclick = function () { closeWeakDrill(); };
+  }
+
+  function closeWeakDrill() {
+    weakDrill = null;
+    paintWeakDrill();
+  }
+
+  function finishWeak(kind) {
+    var wd = weakDrill;
+    if (!wd) return;
+    wd.done = true;
+    wd.end = kind;
+    wd.roundDone = false;
+    var row = weakRow(wd.topic);
+    if (row) wd.now = row;
+    paintWeakDrill();
+  }
+
+  function serveWeakRound() {
+    var wd = weakDrill;
+    if (!wd || wd.done) return;
+    var round = wd.queue.splice(0, WEAK_ROUND);
+    if (!round.length) { finishWeak('out'); return; }
+    wd.roundAsked = 0;
+    wd.roundSeen = round.length;
+    wd.roundDone = false;
+    wd.launch = true;
+    var con = byId('questions-container');
+    if (!MODE_SINGLE && con) con.innerHTML = '';
+    renderQsSafe(round, 'Weak drill · ' + wd.topic);
+    wd.launch = false;
+    paintWeakDrill();
+  }
+
+  function startWeakDrill(topic) {
+    try {
+      var t = String(topic || '');
+      if (!t) return;
+      var pool = bankQs().filter(function (q) { return q && q.topic === t; });
+      if (!pool.length) { try { alert('No questions found for ' + t + '.'); } catch (e) {} return; }
+      cancelQuiz();
+      clearDrillPending();
+      enterPractice('weakdrill');
+      var start = weakRow(t);
+      weakDrill = { topic: t, queue: shuffle(pool), start: start, now: start, asked: 0, correct: 0, roundAsked: 0, roundSeen: 0, roundDone: false, done: false, end: '', launch: false };
+      serveWeakRound();
+    } catch (e) { console.error('Study weak drill failed:', e); }
+  }
+
+  /* One answer inside a weak drill: update the bar, and end the drill when the
+     topic is ready or every question in it has been served. */
+  function noteWeakAnswer(q, ok) {
+    var wd = weakDrill;
+    if (!wd || wd.done || !q || q.topic !== wd.topic) return;
+    wd.asked++;
+    wd.roundAsked++;
+    if (ok) wd.correct++;
+    var row = weakRow(wd.topic);
+    if (row) wd.now = row;
+    if (row && row.ready) { finishWeak('pass'); return; }
+    if (wd.roundAsked >= wd.roundSeen) {
+      if (wd.queue.length) wd.roundDone = true;
+      else { finishWeak('out'); return; }
+    }
+    paintWeakDrill();
+  }
+
   /* ---------- wrapping page functions ---------- */
 
   function noteAnswer(q, ok) {
@@ -2459,7 +2729,9 @@ var IHUB_STUDY = (function () {
             if (typeof COACH_G !== 'undefined' && COACH_G && COACH_G.length > glossBase) COACH_G.length = glossBase;
             drillPending = [];
             cancelQuiz();
+            closeWeakDrill();
             paintDrillInfo();
+            paintDaily();
             saveNow();
           }
         } catch (e) {}
@@ -2472,6 +2744,7 @@ var IHUB_STUDY = (function () {
       var origRender = renderQs;
       window.renderQs = function () {
         if (quiz && !quiz.launch) cancelQuiz();
+        if (weakDrill && !weakDrill.launch) closeWeakDrill();
         var r = origRender.apply(this, arguments);
         try { decorateAudio(); } catch (e) {}
         if (quiz && quiz.launch) paintQuizBar();
@@ -2500,6 +2773,7 @@ var IHUB_STUDY = (function () {
         if (dup || !q) return r;
         var ok = chosen === correct;
         try { noteAnswer(q, ok); } catch (e) {}
+        try { noteWeakAnswer(q, ok); } catch (e) {}
         if (quiz && !quiz.finished) {
           try {
             quiz.answered++;
@@ -2508,6 +2782,7 @@ var IHUB_STUDY = (function () {
             if (quiz.answered >= quiz.total) finishQuiz(false);
           } catch (e) {}
         }
+        try { paintDaily(); } catch (e) {}
         return r;
       };
     }
@@ -2526,6 +2801,7 @@ var IHUB_STUDY = (function () {
         try {
           if (quiz && !quiz.finished && m !== 'topic') cancelQuiz();
           if (m !== 'drill' && drillPending.length) drillPending = [];
+          if (weakDrill) closeWeakDrill();
         } catch (e) {}
         var r = origMode.apply(this, arguments);
         try { updateExtraUi(); } catch (e) {}
@@ -2545,6 +2821,7 @@ var IHUB_STUDY = (function () {
       window.updateStats = function () {
         var r = origStats.apply(this, arguments);
         try { paintDrillInfo(); } catch (e) {}
+        try { paintDaily(); } catch (e) {}
         return r;
       };
     }
@@ -2561,6 +2838,7 @@ var IHUB_STUDY = (function () {
   function updateExtraUi() {
     paintQuizCtl();
     paintDrillInfo();
+    paintDaily();
     var st = null;
     try { st = state; } catch (e) {}
     var deck = byId('deck-tools');
@@ -2591,6 +2869,11 @@ var IHUB_STUDY = (function () {
     '.st-btn{padding:9px 13px;border-radius:9px;border:1.5px solid #1B6F50;background:#1B6F50;color:#fff;font-size:13px;font-weight:700;cursor:pointer;line-height:1.2}',
     '.st-btn-plain{background:transparent;color:#1B6F50}',
     '[data-theme="dark"] .st-btn-plain{color:#7fd3ad;border-color:#7fd3ad}',
+    '.st-btn:disabled{cursor:default;opacity:.65}',
+    '.st-btn.st-done{opacity:.75}',
+    '.st-weak-cta{margin:8px 0 10px;padding:9px 11px;border-radius:9px;background:rgba(217,139,0,.12);font-size:12.5px;line-height:1.6;display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
+    '.st-weak-cta .st-btn{margin-left:0}',
+    '.st-quizbar.st-wout{background:rgba(217,139,0,.12);border:1.5px solid #d98b00}',
     '.st-sm{padding:5px 10px;font-size:12px;border-radius:8px;margin-left:6px}',
     '.st-drill-info{margin-bottom:12px;padding:10px 12px;border-radius:9px;background:rgba(27,111,80,.09);font-size:13px;line-height:1.5}',
     '.st-empty{padding:22px 16px;text-align:center;border:1.5px dashed rgba(127,127,127,.4);border-radius:12px;font-size:14px;line-height:1.5;margin-top:8px}',
@@ -2701,6 +2984,41 @@ var IHUB_STUDY = (function () {
             var tp3 = byId('tab-practice');
             if (tp3) addTo(tp3, bar);
           }
+        }
+      }
+
+      /* daily review control above the controls row */
+      if (byId('daily-ctl') === null) {
+        var dc = make('div', 'st-quizctl', '');
+        if (dc) {
+          dc.id = 'daily-ctl';
+          var drow = make('div', 'st-qctlrow', '');
+          var db = make('button', 'st-btn', '&#128197; Daily review');
+          if (db) {
+            db.id = 'daily-start';
+            db.type = 'button';
+            db.title = 'About 10 minutes of missed and guessed questions due today';
+            db.onclick = startDaily;
+          }
+          var dl = make('span', 'st-qlabel', '');
+          if (dl) dl.id = 'daily-info';
+          if (drow) { addTo(drow, db); addTo(drow, dl); }
+          addTo(dc, drow);
+          var cr = document.querySelector ? document.querySelector('.controls-row') : null;
+          if (!cr || !insertBefore(cr, dc)) {
+            var wi2 = byId('weak-info');
+            if (!wi2 || !insertAfter(wi2, dc)) addTo(byId('tab-practice'), dc);
+          }
+        }
+      }
+
+      /* weak drill progress bar above the question list */
+      if (byId('weak-drill') === null) {
+        var wb = make('div', 'st-quizbar st-weakbar', '');
+        if (wb) {
+          wb.id = 'weak-drill';
+          var con2 = byId('questions-container');
+          if (!con2 || !insertBefore(con2, wb)) addTo(byId('tab-practice'), wb);
         }
       }
 
@@ -2818,6 +3136,12 @@ var IHUB_STUDY = (function () {
   return {
     mount: mount,
     startDrill: startDrill,
+    startDaily: startDaily,
+    startWeakDrill: startWeakDrill,
+    dailyNext: dailyNext,
+    dailyDue: dailyDue,
+    dailyQueue: dailyQueue,
+    weakestTopic: weakestTopic,
     startQuiz: startQuiz,
     openExamDay: openExamDay,
     deckImportText: deckImportText,
