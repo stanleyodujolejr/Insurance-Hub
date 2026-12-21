@@ -218,7 +218,10 @@ assert.equal(ST.weakestTopic(ST.readinessRows(['A'], [])), null, 'no weak topic 
       appendChild(c) { this.children.push(c); c.parentNode = this; return c; },
       insertBefore(c) { this.children.unshift(c); c.parentNode = this; return c; },
       removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); c.parentNode = null; return c; },
-      setAttribute() {}, getAttribute() { return null; }, querySelector() { return null; }, querySelectorAll() { return []; },
+      _attrs: {},
+      setAttribute(k, v) { this._attrs[k] = String(v); }, removeAttribute(k) { delete this._attrs[k]; },
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+      querySelector() { return null; }, querySelectorAll() { return []; },
       addEventListener() {}, focus() {}
     };
     Object.defineProperty(o, 'id', { get() { return this._id || ''; }, set(v) { this._id = v; els[v] = o; } });
@@ -241,9 +244,11 @@ assert.equal(ST.weakestTopic(ST.readinessRows(['A'], [])), null, 'no weak topic 
     drill: { 'Saved half-cleared item': 1, 'Saved cleared item': 2, 'Saved wild count': 7 },
     deck: [['Saved card', '', 'Saved definition']]
   };
-  const sandbox = { console, document, alert: (m) => alerts.push(String(m)), confirm: () => confirmResult, IHUB_STORE: { read: () => ({ ok: true, data: savedData }) }, setTimeout: () => 0 };
+  let quizTick = null;
+  const sandbox = { console, document, alert: (m) => alerts.push(String(m)), confirm: () => confirmResult, IHUB_STORE: { read: () => ({ ok: true, data: savedData }) }, setTimeout: () => 0, setInterval: (fn) => { quizTick = fn; return 1; } };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
+  vm.runInContext('var __realNow = Date.now; var __offset = 0; Date.now = function () { return __realNow() + __offset; };', sandbox);
   vm.runInContext(`
     var SK='test', COACH_STATE='MD', COACH_STATE_NAME='Maryland', ALL_TOPICS=['t1','t2'];
     var COACH_G=[['Base term','','Base def']];
@@ -321,6 +326,42 @@ assert.equal(ST.weakestTopic(ST.readinessRows(['A'], [])), null, 'no weak topic 
   const afterQuiz = sandbox.state.reviewHistory.length;
   answer('B', 0);
   assert.equal(sandbox.state.reviewHistory.length, afterQuiz, 'answers after the quiz ends are ignored');
+
+  /* The 10-minute timeout puts inert on the question container; Retake and Close remove it. */
+  M.startQuiz('t1');
+  const con = els['questions-container'];
+  assert.equal(typeof quizTick, 'function', 'the quiz starts a timer tick');
+  assert.equal(con.getAttribute('inert'), null, 'a running quiz is not inert');
+  const retryBtn = makeEl('button'); retryBtn.id = 'quiz-retry';
+  const closeBtn = makeEl('button'); closeBtn.id = 'quiz-close';
+  const logBeforeExpiry = sandbox.state.quizLog.length;
+  sandbox.__offset += 601000;
+  quizTick();
+  assert.equal(con.getAttribute('inert'), '', 'time up puts inert on the question container');
+  assert.equal(con.style.pointerEvents, 'none', 'time up blocks the mouse too');
+  assert.match(els['quiz-bar'].innerHTML, /Time is up\./);
+  assert.equal(sandbox.state.quizLog.length, logBeforeExpiry + 1, 'time up saves one quiz result');
+  assert.equal(sandbox.state.quizLog[sandbox.state.quizLog.length - 1].passed, false);
+  quizTick();
+  assert.equal(sandbox.state.quizLog.length, logBeforeExpiry + 1, 'a second tick after time up saves nothing more');
+
+  retryBtn.onclick();
+  assert.equal(con.getAttribute('inert'), null, 'Retake removes inert');
+  assert.equal(con.style.pointerEvents, '');
+  assert.match(els['quiz-bar'].innerHTML, /10:00/);
+  assert.equal(sandbox.rendered.qs.length, 10, 'Retake starts a fresh quiz');
+
+  sandbox.__offset += 601000;
+  quizTick();
+  assert.equal(con.getAttribute('inert'), '', 'time up sets inert again on the retaken quiz');
+  closeBtn.onclick();
+  assert.equal(con.getAttribute('inert'), null, 'Close removes inert');
+  assert.equal(con.style.pointerEvents, '');
+  assert.equal(els['quiz-bar'].style.display, 'none');
+  M.startQuiz('t1');
+  assert.equal(con.getAttribute('inert'), null, 'a quiz started after Close is not inert');
+  assert.match(els['quiz-bar'].innerHTML, /10:00/);
+  assert.equal(sandbox.rendered.qs.length, 10);
 
   M.openExamDay();
   assert.equal(els['exam-day-ov'].style.display, 'flex');

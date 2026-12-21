@@ -404,13 +404,22 @@ var IHUB_STUDY = (function () {
     paintQuizBar();
   }
 
+  function lockQuiz(on) {
+    var con = byId('questions-container');
+    if (!con) return;
+    try {
+      if (on) con.setAttribute('inert', '');
+      else con.removeAttribute('inert');
+      if (con.style) con.style.pointerEvents = on ? 'none' : '';
+    } catch (e) {}
+  }
+
   function cancelQuiz() {
     if (quiz && quiz.timer) { try { clearInterval(quiz.timer); } catch (e) {} }
     quiz = null;
     var bar = byId('quiz-bar');
     if (bar) { try { bar.style.display = 'none'; bar.innerHTML = ''; bar.className = 'st-quizbar'; } catch (e) {} }
-    var con = byId('questions-container');
-    if (con && con.style) { try { con.style.pointerEvents = ''; } catch (e) {} }
+    lockQuiz(false);
   }
 
   function finishQuiz(expired) {
@@ -418,10 +427,7 @@ var IHUB_STUDY = (function () {
     quiz.finished = true;
     if (quiz.timer) { try { clearInterval(quiz.timer); } catch (e) {} }
     var out = quizOutcome(quiz.correct, quiz.total, expired);
-    if (expired) {
-      var con = byId('questions-container');
-      if (con && con.style) { try { con.style.pointerEvents = 'none'; } catch (e) {} }
-    }
+    if (expired) lockQuiz(true);
     var bar = byId('quiz-bar');
     if (bar) {
       try {
@@ -435,11 +441,7 @@ var IHUB_STUDY = (function () {
       var retry = byId('quiz-retry');
       if (retry) retry.onclick = function () { startQuiz(quizTopicLast); };
       var close = byId('quiz-close');
-      if (close) close.onclick = function () {
-        var c = byId('questions-container');
-        if (c && c.style) { try { c.style.pointerEvents = ''; } catch (e) {} }
-        cancelQuiz();
-      };
+      if (close) close.onclick = function () { cancelQuiz(); };
     }
     try {
       var st = state;
