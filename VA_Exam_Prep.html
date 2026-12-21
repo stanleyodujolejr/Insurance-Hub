@@ -1927,14 +1927,10 @@ var IHUB_STUDY = (function () {
     var con = byId('questions-container');
     if (!con) return;
     try {
-      if (on) {
-        if (con.setAttribute) con.setAttribute('inert', '');
-      } else if (con.removeAttribute) {
-        con.removeAttribute('inert');
-      }
-      con.inert = !!on;
+      if (on) con.setAttribute('inert', '');
+      else con.removeAttribute('inert');
+      if (con.style) con.style.pointerEvents = on ? 'none' : '';
     } catch (e) {}
-    if (con.style) { try { con.style.pointerEvents = on ? 'none' : ''; } catch (e) {} }
   }
 
   function cancelQuiz() {
