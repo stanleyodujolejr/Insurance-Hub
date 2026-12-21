@@ -392,8 +392,43 @@ body.coach-open .c-fab-x{opacity:1;transform:rotate(0)}
   [data-theme="dark"] .rev-guess{background:#3a2a12;color:#f0c48a}
 </style>
 <script>(function(){try{var t=localStorage.getItem("ihub_theme");if(!t)t=(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<!-- BEGIN ihub-navigation-style -->
+<style>
+.ih-nav{box-sizing:border-box;position:sticky;top:0;z-index:110;background:#152738;color:#f6f9fc;border-bottom:1px solid #345063;text-align:left;flex:0 0 auto}
+.ih-nav *, .ih-nav *::before, .ih-nav *::after{box-sizing:border-box}
+.ih-nav details{position:relative;max-width:1080px;margin:0 auto}
+.ih-nav summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:6px 15px;list-style:none;cursor:pointer;font:700 .875rem/1.25 system-ui,sans-serif}
+.ih-nav summary::-webkit-details-marker{display:none}
+.ih-nav .ih-current{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#eef5ff}
+.ih-nav .ih-switch{color:#b9e8db;white-space:nowrap}
+.ih-nav .ih-switch::after{content:" +"}
+.ih-nav details[open] .ih-switch::after{content:" −"}
+.ih-nav .ih-panel{position:absolute;right:0;top:100%;width:min(100%,380px);max-height:calc(80vh - 48px);overflow:auto;background:#152738;border:1px solid #45657b;padding:8px 12px 12px;border-radius:0 0 12px 12px;box-shadow:0 9px 24px #0a192650}
+.ih-nav a{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;min-height:44px;border-radius:7px;color:#f6f9fc;text-decoration:none;font:600 .875rem/1.25 system-ui,sans-serif}
+.ih-nav a:hover,.ih-nav a[aria-current="page"]{background:#29455b}
+.ih-nav a span{color:#b9e8db;font-size:.75rem}
+.ih-nav summary:focus-visible,.ih-nav a:focus-visible{outline:2px solid #a0e9cf;outline-offset:-3px}
+.ih-nav p{margin:8px 10px 0;padding:0;color:#d2e0ec;font:400 .75rem/1.4 system-ui,sans-serif}
+</style>
+<!-- END ihub-navigation-style -->
 </head>
 <body>
+<!-- BEGIN ihub-navigation -->
+<nav class="ih-nav" aria-label="Insurance Hub modes">
+  <details>
+    <summary><span class="ih-current">Virginia Exam Prep</span><span class="ih-switch">Switch mode</span></summary>
+    <div class="ih-panel">
+      <a href="index.html">Overview</a>
+      <a href="MD_Exam_Prep.html">Maryland Exam Prep</a>
+      <a aria-current="page" href="VA_Exam_Prep.html">Virginia Exam Prep <span>Current</span></a>
+      <a href="GA_Exam_Prep.html">Georgia Exam Prep</a>
+      <a href="MD_Conversation_Lab.html">Client Conversation Lab</a>
+      <a href="Coach_Huddle.html">Coach Huddle</a>
+      <p>Switching pages ends unfinished sessions. Open another mode in a new tab to keep yours open.</p>
+    </div>
+  </details>
+</nav>
+<!-- END ihub-navigation -->
 <div class="wrap">
   <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px">
     <div class="header">

@@ -8,6 +8,10 @@ Static study pages for life and health licensing practice.
 
 `STUDY_PLAN.md` is the Maryland and Virginia study handoff. It is not a Georgia plan.
 
+## Mode navigation
+
+The **Switch mode** menu links every hub page directly. Edit the route list, labels, or styling in tools/inline_navigation.mjs and run it with Node to refresh all copies. The generated menus work in local HTML files without downloads or scripts.
+
 ## Maryland study and presentation pilot
 
 - **Today:** start a guided session using due items and outline-weighted gaps, or do a five-question sprint. Only answers within the active Today set count toward finishing it.

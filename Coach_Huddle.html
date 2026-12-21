@@ -8,8 +8,43 @@
 :root{color-scheme:light;--ink:#19233b;--muted:#475569;--accent:#166148;--paper:#fff;--bg:#f4f6f9;--edge:#d6e0e8}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 system-ui,sans-serif}header{background:#182341;color:white;padding:2.25rem 1.25rem}header div,main{max-width:68rem;margin:auto}header a{color:#a6f2cf}h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.08;margin:.5rem 0}header p{max-width:46rem;margin:.7rem 0;color:#e2e8f0}.eyebrow{font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;font-weight:700}main{padding:1rem 1rem 3rem}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem}section{background:var(--paper);border:1px solid var(--edge);border-radius:16px;padding:clamp(1rem,3vw,1.5rem);margin-bottom:1rem;min-width:0}h2{margin:0 0 .5rem;font-size:1.35rem}h3{margin:.75rem 0 .25rem;font-size:1.12rem}p{margin:.45rem 0 .8rem}label{display:block;font-weight:650;margin:.65rem 0 .25rem}input:not([type=checkbox]),textarea,select{background:white;color:var(--ink);border:1px solid #64748b;border-radius:8px;width:100%;padding:.65rem;font:inherit}textarea{resize:vertical}input[type=checkbox]{inline-size:1.15rem;block-size:1.15rem;vertical-align:middle;margin:0 .35rem .15rem 0}button{border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:white;font:inherit;font-weight:650;padding:.5rem .8rem;min-height:44px;cursor:pointer}.secondary{background:white;color:var(--accent)}button:disabled{cursor:not-allowed;opacity:.55}:focus-visible{outline:3px solid #2463bd;outline-offset:3px}.actions{display:flex;gap:.55rem;flex-wrap:wrap;margin-top:.8rem}.hint{color:var(--muted);font-size:.92rem}.status{margin:.6rem 0 0;min-height:1.5rem}.error{color:#a32121}.list{list-style:none;padding:0;margin:.7rem 0}.list li{display:flex;gap:.8rem;justify-content:space-between;align-items:center;padding:.45rem 0;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}.list small{display:block;color:var(--muted)}.focus{background:#eef8f3;padding:.8rem 1rem;border-radius:10px;overflow-wrap:anywhere}.agenda{padding-left:1.25rem}.agenda li{margin:.45rem 0}.clock{font-size:1.5rem;font-weight:750;font-variant-numeric:tabular-nums}.answer{background:#eef8f3;border-left:4px solid var(--accent);padding:.7rem 1rem;margin:.7rem 0}[hidden]{display:none!important}@media(max-width:690px){.grid{grid-template-columns:1fr}}
 </style>
+<!-- BEGIN ihub-navigation-style -->
+<style>
+.ih-nav{box-sizing:border-box;position:sticky;top:0;z-index:110;background:#152738;color:#f6f9fc;border-bottom:1px solid #345063;text-align:left;flex:0 0 auto}
+.ih-nav *, .ih-nav *::before, .ih-nav *::after{box-sizing:border-box}
+.ih-nav details{position:relative;max-width:1080px;margin:0 auto}
+.ih-nav summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:6px 15px;list-style:none;cursor:pointer;font:700 .875rem/1.25 system-ui,sans-serif}
+.ih-nav summary::-webkit-details-marker{display:none}
+.ih-nav .ih-current{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#eef5ff}
+.ih-nav .ih-switch{color:#b9e8db;white-space:nowrap}
+.ih-nav .ih-switch::after{content:" +"}
+.ih-nav details[open] .ih-switch::after{content:" −"}
+.ih-nav .ih-panel{position:absolute;right:0;top:100%;width:min(100%,380px);max-height:calc(80vh - 48px);overflow:auto;background:#152738;border:1px solid #45657b;padding:8px 12px 12px;border-radius:0 0 12px 12px;box-shadow:0 9px 24px #0a192650}
+.ih-nav a{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;min-height:44px;border-radius:7px;color:#f6f9fc;text-decoration:none;font:600 .875rem/1.25 system-ui,sans-serif}
+.ih-nav a:hover,.ih-nav a[aria-current="page"]{background:#29455b}
+.ih-nav a span{color:#b9e8db;font-size:.75rem}
+.ih-nav summary:focus-visible,.ih-nav a:focus-visible{outline:2px solid #a0e9cf;outline-offset:-3px}
+.ih-nav p{margin:8px 10px 0;padding:0;color:#d2e0ec;font:400 .75rem/1.4 system-ui,sans-serif}
+</style>
+<!-- END ihub-navigation-style -->
 </head>
 <body>
+<!-- BEGIN ihub-navigation -->
+<nav class="ih-nav" aria-label="Insurance Hub modes">
+  <details>
+    <summary><span class="ih-current">Coach Huddle</span><span class="ih-switch">Switch mode</span></summary>
+    <div class="ih-panel">
+      <a href="index.html">Overview</a>
+      <a href="MD_Exam_Prep.html">Maryland Exam Prep</a>
+      <a href="VA_Exam_Prep.html">Virginia Exam Prep</a>
+      <a href="GA_Exam_Prep.html">Georgia Exam Prep</a>
+      <a href="MD_Conversation_Lab.html">Client Conversation Lab</a>
+      <a aria-current="page" href="Coach_Huddle.html">Coach Huddle <span>Current</span></a>
+      <p>Switching pages ends unfinished sessions. Open another mode in a new tab to keep yours open.</p>
+    </div>
+  </details>
+</nav>
+<!-- END ihub-navigation -->
 <header><div><a href="index.html">Back to Insurance Hub</a><p class="eyebrow">Team study • offline</p><h1>Coach Huddle</h1><p>Use the results teammates choose to share, then lead a short group drill on the exam domain that needs the most work.</p></div></header>
 <main>
 <div class="grid">

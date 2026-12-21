@@ -571,7 +571,8 @@ function leakErrors(html, d) {
  */
 export function generate({ outline, basePath, root = ROOT }) {
   const baseFile = basePath || path.join(root, 'MD_Exam_Prep.html');
-  const baseHtml = fs.readFileSync(baseFile, 'utf8');
+  const baseHtml = fs.readFileSync(baseFile, 'utf8')
+    .replace(/<!-- BEGIN ihub-navigation(?:-style)? -->[\s\S]*?<!-- END ihub-navigation(?:-style)? -->\r?\n/g, '');
   const base = baseIdentity(baseHtml);
   const errors = validateOutline(outline, { baseStorageKey: base.storageKey });
   if (errors.length) throw outlineError(errors);

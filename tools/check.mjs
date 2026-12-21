@@ -28,6 +28,7 @@ const steps = [
   ['offline assets', ['tests/offline-check.mjs']],
   ['sync payload', ['tests/sync-payload.mjs']],
   ['sync hardening', ['tests/sync-hardening.mjs']],
+  ['offline mode navigation', ['tools/inline_navigation.mjs', '--check']],
   ['Maryland pilot tests', ['tests/md-pilot.mjs']],
   ['conversation lab tests', ['tests/conversation-lab.mjs']],
   ['coach huddle tests', ['tests/coach-huddle.mjs']],
