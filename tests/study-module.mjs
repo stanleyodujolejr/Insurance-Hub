@@ -19,7 +19,7 @@ const sandbox = { console };
 vm.runInNewContext(source, sandbox, { filename: 'ihub_study.js' });
 const ST = sandbox.IHUB_STUDY;
 
-for (const name of ['mount', 'startDrill', 'startDaily', 'startWeakDrill', 'startQuiz', 'openExamDay', 'deckImportText', 'readinessRows', 'trendPoints', 'trendSvg', 'drillAfter', 'seedDrill', 'quizOutcome', 'deckPack', 'parseDeck', 'examSheet', 'dailyNext', 'dailyDue', 'dailyQueue', 'weakestTopic']) {
+for (const name of ['mount', 'startDrill', 'startDaily', 'startWeakDrill', 'startQuiz', 'openExamDay', 'deckImportText', 'readinessRows', 'trendPoints', 'trendSvg', 'drillAfter', 'seedDrill', 'quizOutcome', 'deckPack', 'parseDeck', 'examSheet', 'dailyNext', 'dailyDue', 'dailyQueue', 'weakestTopic', 'startExam', 'examPick', 'examSubmit', 'examTick', 'examQuestions', 'examOutcome', 'examBreakdown', 'backupBuild', 'backupParse', 'backupRestore', 'importBackupText', 'studyPlan', 'studyPlanHtml', 'setStudyPlanDate', 'planDateRead', 'daysUntil']) {
   assert.equal(typeof ST[name], 'function', `module exposes ${name}`);
 }
 assert.equal(typeof ST.RECALL, 'object', 'module exposes RECALL');
@@ -106,6 +106,148 @@ assert.equal(ST.quizOutcome(10, 10).pct, 100);
 assert.equal(ST.quizOutcome(0, 0).passed, true, 'nothing to answer cannot fail a pass mark of zero');
 assert.equal(ST.quizOutcome(9, 10, true).expired, true);
 assert.equal(ST.quizOutcome(7, 10, true).passed, true, 'a timeout still keeps the score');
+
+/* ---- exam mode mock ---- */
+
+assert.deepEqual(ST.examOutcome(7, 10), { passed: true, pct: 70, need: 7, passPct: 70 });
+assert.equal(ST.examOutcome(6, 10).passed, false, '6 of 10 is below the 70% pass mark');
+assert.equal(ST.examOutcome(13, 20).need, 14, '70% of 20 rounds up to 14');
+assert.equal(ST.examOutcome(14, 20).passed, true);
+assert.equal(ST.examOutcome(0, 0).passed, false, 'an empty exam cannot pass');
+assert.equal(ST.examOutcome(8, 10, 75).need, 8, 'a page pass threshold is used when given');
+assert.equal(ST.examOutcome(8, 10, 75).passed, true);
+assert.equal(ST.examOutcome(7, 10, 75).passed, false);
+
+const mkQ = (topic, n) => ({ topic, question: topic + ' question ' + n, options: { A: 'a', B: 'b', C: 'c', D: 'd' }, correct: 'A' });
+const examBank = [
+  ...Array.from({ length: 5 }, (_, i) => mkQ('t1', i)),
+  ...Array.from({ length: 5 }, (_, i) => mkQ('t2', i)),
+  ...Array.from({ length: 5 }, (_, i) => mkQ('t3', i)),
+  ...Array.from({ length: 5 }, (_, i) => mkQ('t4-only', i + 100))
+];
+const examWeights = [
+  { key: '1', name: 'D1', weight: 0.3, topics: ['t1'] },
+  { key: '2', name: 'D2', weight: 0.2, topics: ['t2'] },
+  { key: '3', name: 'D3', weight: 0.5, topics: ['t3'] }
+];
+const weighted = ST.examQuestions(examBank, examWeights, 10, ['t1', 't2', 't3']);
+assert.equal(weighted.length, 10);
+const wCounts = weighted.reduce((m, q) => { m[q.topic] = (m[q.topic] || 0) + 1; return m; }, {});
+assert.deepEqual(wCounts, { t1: 3, t2: 2, t3: 5 }, '10 questions split by outline weights 30/20/50');
+assert.equal(new Set(weighted.map((q) => q.question)).size, 10, 'no repeated questions');
+assert.ok(weighted.every((q) => ['t1', 't2', 't3'].includes(q.topic)), 'questions stay inside the chosen track');
+const unweighted = ST.examQuestions(examBank, null, 10, ['t1', 't2', 't3']);
+assert.equal(unweighted.length, 10);
+assert.ok(unweighted.every((q) => ['t1', 't2', 't3'].includes(q.topic)), 'without weights the exam still stays in the track');
+assert.equal(new Set(unweighted.map((q) => q.question)).size, 10);
+assert.equal(ST.examQuestions(examBank, examWeights, 10, ['t4-only']).length, 5, 'a short track returns only the questions it has');
+
+const breakdown = ST.examBreakdown(
+  [{ topic: 'Alpha', correct: 'A' }, { topic: 'Alpha', correct: 'B' }, { topic: 'Beta', correct: 'C' }, { topic: 'Gamma', correct: 'D' }],
+  { 0: 'A', 1: 'A', 2: 'C', 3: 'A' }
+);
+assert.deepEqual(breakdown, [
+  { topic: 'Gamma', total: 1, correct: 0, pct: 0 },
+  { topic: 'Alpha', total: 2, correct: 1, pct: 50 },
+  { topic: 'Beta', total: 1, correct: 1, pct: 100 }
+], 'per-topic rows are weakest first');
+assert.deepEqual(ST.examBreakdown([], {}), []);
+
+/* ---- progress backup ---- */
+
+const backupGet = {
+  md_exam_v2: JSON.stringify({ total: 12, reviewHistory: [], srs: {} }),
+  va_exam_v5: JSON.stringify({ total: 7, reviewHistory: [] }),
+  ga_exam_v1: JSON.stringify({ total: 3, topicScores: { t: {} } }),
+  ihub_plan_MD: JSON.stringify({ date: '2026-12-31' }),
+  ihub_results_VA: JSON.stringify([{ date: '2026-12-01', passed: true }]),
+  ihub_track_GA: 'life',
+  ihub_today_GA: JSON.stringify({ date: '2026-12-20', done: true })
+};
+const built = ST.backupBuild((k) => Object.prototype.hasOwnProperty.call(backupGet, k) ? backupGet[k] : null, Object.keys(backupGet));
+assert.equal(built.format, 'ihub-progress-backup');
+assert.equal(built.version, 1);
+assert.equal(built.states.MD.save.total, 12);
+assert.equal(built.states.VA.save.total, 7);
+assert.equal(built.states.GA.save.total, 3);
+assert.deepEqual(built.states.MD.plan, { date: '2026-12-31' });
+assert.equal(built.states.GA.track, 'life');
+assert.equal(built.states.VA.results.length, 1);
+assert.equal(built.states.GA.today.done, true);
+const parsedBackup = ST.backupParse(JSON.stringify(built));
+assert.equal(parsedBackup.ok, true);
+assert.equal(parsedBackup.states.MD.save.total, 12);
+assert.equal(parsedBackup.states.VA.save.total, 7);
+assert.equal(parsedBackup.states.GA.save.total, 3);
+assert.deepEqual(parsedBackup.states.MD.plan, { date: '2026-12-31' });
+assert.equal(ST.backupParse('not json').ok, false);
+assert.match(ST.backupParse('not json').error, /could not be read/i);
+assert.equal(ST.backupParse(JSON.stringify({ format: 'other', states: {} })).ok, false);
+assert.match(ST.backupParse('{"total":5}').error, /not an Insurance-Hub progress backup/i);
+assert.equal(ST.backupParse(JSON.stringify({ format: 'ihub-progress-backup', version: 99, states: {} })).ok, false);
+assert.equal(ST.backupParse(JSON.stringify({ format: 'ihub-progress-backup', version: 1, states: { MD: { save: { nothing: true } } } })).ok, false, 'a save with no study fields is rejected');
+assert.equal(ST.backupParse(JSON.stringify({ format: 'ihub-progress-backup', version: 1, states: { MD: { plan: { date: '2027-01-01' } } } })).ok, false, 'a file with no state progress is rejected');
+
+/* ---- study plan to a test date ---- */
+
+const planNow = new Date(2026, 11, 21, 15).getTime();
+assert.equal(ST.daysUntil('2026-12-22', planNow), 1);
+assert.equal(ST.daysUntil('2027-01-11', planNow), 21);
+assert.equal(ST.daysUntil('2026-12-21', planNow), 0);
+assert.equal(ST.daysUntil('2026-12-20', planNow), -1);
+assert.equal(ST.daysUntil('bad', planNow), null);
+const planRows = ST.readinessRows(['Ready', 'Weak', 'New', 'Mid'], [
+  ...Array.from({ length: 5 }, () => ({ topic: 'Ready', isCorrect: true })),
+  ...Array.from({ length: 5 }, (_, i) => ({ topic: 'Weak', isCorrect: i < 1 })),
+  ...Array.from({ length: 5 }, (_, i) => ({ topic: 'Mid', isCorrect: i < 3 }))
+]);
+const plan21 = ST.studyPlan(21, planRows);
+assert.equal(plan21.set, true);
+assert.equal(plan21.headline, '21 days left');
+assert.equal(plan21.weak[0].topic, 'New', 'not started sorts first at 0%');
+assert.equal(plan21.weak[1].topic, 'Weak', 'then the lowest accuracy');
+assert.equal(plan21.days.length, 7, 'shows a week of daily work');
+assert.equal(plan21.today.day, 0);
+assert.match(plan21.today.text, /Lesson:/);
+assert.match(plan21.today.text, /Quiz:/);
+assert.match(plan21.today.text, /New/);
+assert.match(plan21.today.text, /Weak/);
+assert.ok(plan21.days[4].mock, 'an exam-mode mock lands on day 4');
+const plan5 = ST.studyPlan(5, planRows);
+assert.equal(plan5.headline, '5 days left');
+assert.equal(plan5.days.length, 5);
+const planSoon = ST.studyPlan(4, planRows);
+assert.ok(planSoon.daysLeft < plan21.daysLeft, 'the countdown shrinks as the date gets closer');
+assert.match(planSoon.headline, /^4 days left$/);
+const rowsAtStart = ST.readinessRows(['New', 'Weak'], []);
+assert.match(ST.studyPlan(21, rowsAtStart).today.text, /New/, 'not started topic is in today\'s plan');
+const rowsBetter = ST.readinessRows(['New', 'Weak'], [
+  ...Array.from({ length: 5 }, () => ({ topic: 'New', isCorrect: true })),
+  ...Array.from({ length: 5 }, (_, i) => ({ topic: 'Weak', isCorrect: i < 1 }))
+]);
+const planAfter = ST.studyPlan(21, rowsBetter);
+assert.doesNotMatch(planAfter.today.text, /New/, 'a ready topic leaves today\'s plan');
+assert.match(planAfter.today.text, /Weak/, 'the weak topic stays in today\'s plan');
+const allReadyRows = ST.readinessRows(['A', 'B'], [
+  ...Array.from({ length: 5 }, () => ({ topic: 'A', isCorrect: true })),
+  ...Array.from({ length: 5 }, () => ({ topic: 'B', isCorrect: true }))
+]);
+const allReadyPlan = ST.studyPlan(10, allReadyRows);
+assert.match(allReadyPlan.today.text, /All topics are ready/);
+assert.match(allReadyPlan.today.text, /Exam-mode mock/);
+assert.equal(ST.studyPlan(null, planRows).set, false);
+assert.equal(ST.studyPlan(-2, planRows).past, true);
+assert.match(ST.studyPlan(0, planRows).today.text, /Exam day/);
+assert.match(ST.studyPlan(0, planRows).today.text, /Rest/);
+const planHtml = ST.studyPlanHtml(plan21, '2027-01-11');
+assert.match(planHtml, /Study plan to test date/);
+assert.match(planHtml, /21 days left/);
+assert.match(planHtml, /id="st-plan-date"/);
+assert.match(planHtml, /Today/);
+assert.match(planHtml, /Start New quiz/);
+assert.match(planHtml, /Tomorrow/);
+assert.match(ST.studyPlanHtml(ST.studyPlan(null, planRows), ''), /Pick your test date/);
+assert.match(ST.studyPlanHtml(ST.studyPlan(0, planRows), '2026-12-21'), /exam day/i);
 
 /* ---- deck packs ---- */
 
@@ -233,8 +375,18 @@ assert.equal(ST.weakestTopic(ST.readinessRows(['A'], [])), null, 'no weak topic 
   const tp = makeEl('div'); tp.id = 'tab-practice';
   tp.appendChild(Object.assign(makeEl('div'), { _id: 'questions-container' }));
   tp.children[0].id = 'questions-container';
+  const progBody = makeEl('div'); progBody.id = 'prog-body';
   const alerts = [];
   let confirmResult = false;
+  let lastConfirm = '';
+  const lsData = {};
+  const localStorageStub = {
+    get length() { return Object.keys(lsData).length; },
+    key: (i) => Object.keys(lsData)[i] ?? null,
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(lsData, k) ? lsData[k] : null),
+    setItem: (k, v) => { lsData[k] = String(v); },
+    removeItem: (k) => { delete lsData[k]; }
+  };
   const savedData = {
     total: 3,
     reviewHistory: [
@@ -245,12 +397,13 @@ assert.equal(ST.weakestTopic(ST.readinessRows(['A'], [])), null, 'no weak topic 
     deck: [['Saved card', '', 'Saved definition']]
   };
   let quizTick = null;
-  const sandbox = { console, document, alert: (m) => alerts.push(String(m)), confirm: () => confirmResult, IHUB_STORE: { read: () => ({ ok: true, data: savedData }) }, setTimeout: () => 0, setInterval: (fn) => { quizTick = fn; return 1; } };
+  const sandbox = { console, document, alert: (m) => alerts.push(String(m)), confirm: (m) => { lastConfirm = String(m); return confirmResult; }, IHUB_STORE: { read: () => ({ ok: true, data: savedData }) }, setTimeout: () => 0, setInterval: (fn) => { quizTick = fn; return 1; }, localStorage: localStorageStub };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext('var __realNow = Date.now; var __offset = 0; Date.now = function () { return __realNow() + __offset; };', sandbox);
   vm.runInContext(`
-    var SK='test', COACH_STATE='MD', COACH_STATE_NAME='Maryland', ALL_TOPICS=['t1','t2'];
+    var SK='test', COACH_STATE='MD', COACH_STATE_NAME='Maryland', ALL_TOPICS=['t1','t2'], PASS_PCT=70;
+    var OUTLINE_WEIGHTS=[{key:'1',name:'Domain one',weight:0.4,topics:['t1']},{key:'2',name:'Domain two',weight:0.6,topics:['t2']}];
     var COACH_G=[['Base term','','Base def']];
     var BANK=(function(){ var a=[]; for(var i=1;i<=10;i++) a.push({topic:'t1',question:'Topic one question number '+i,options:{A:'a',B:'b',C:'c',D:'d'},correct:'A'}); a.push({topic:'t1',question:'Missed question one',options:{A:'a',B:'b',C:'c',D:'d'},correct:'A'}); a.push({topic:'t2',question:'Other topic question',options:{A:'a',B:'b',C:'c',D:'d'},correct:'B'}); return a; })();
     var QDB={}, practiceSet={qs:[],i:0,done:[],uid:1}, rendered=null, saves=0, lastSavedDrill='';
@@ -393,6 +546,138 @@ assert.equal(ST.weakestTopic(ST.readinessRows(['A'], [])), null, 'no weak topic 
   M.startDrill();
   assert.match(els['questions-container'].innerHTML, /No missed questions to drill yet/);
 
+  /* ---- exam mode mock against the stub page ---- */
+  const exam1 = M.startExam();
+  assert.equal(exam1.qs.length, 10, 'exam mode draws 10 questions');
+  assert.ok(exam1.qs.every((q) => ['t1', 't2'].includes(q.topic)), 'exam mode questions stay on the track');
+  assert.equal(els['exam-bar'].style.display, 'block');
+  assert.match(els['exam-bar'].innerHTML, /Exam mode/);
+  assert.match(els['exam-bar'].innerHTML, /no feedback until you submit/i);
+  assert.match(els['exam-bar'].innerHTML, /pass mark 7 of 10 \(70%\)/);
+  assert.match(els['exam-bar'].innerHTML, /10:00/);
+  assert.equal(els['exam-ctl'].style.display, 'none', 'exam control hides while an exam runs');
+  assert.match(els['questions-container'].innerHTML, /st-exam-card/);
+  assert.match(els['questions-container'].innerHTML, /Exam question 1 of 10/);
+  assert.doesNotMatch(els['questions-container'].innerHTML, /Explanation/i, 'exam cards do not reveal explanations');
+  assert.doesNotMatch(els['questions-container'].innerHTML, /Correct answer/i, 'exam cards do not mark the answer');
+  assert.doesNotMatch(els['questions-container'].innerHTML, /conf-/i, 'exam cards have no confidence prompt');
+  M.examPick(0, exam1.qs[0].correct);
+  M.examPick(1, exam1.qs[1].correct === 'A' ? 'B' : 'A');
+  assert.match(els['exam-bar'].innerHTML, /2 of 10 answered/);
+  M.examPick(1, exam1.qs[1].correct);
+  for (let i = 2; i < 7; i++) M.examPick(i, exam1.qs[i].correct);
+  for (let i = 7; i < 10; i++) M.examPick(i, exam1.qs[i].correct === 'A' ? 'B' : 'A');
+  assert.match(els['exam-bar'].innerHTML, /10 of 10 answered/);
+  const mocksBefore = (sandbox.state.examHistory || []).length;
+  assert.equal(M.examSubmit(false), true, 'a fully answered exam submits without a confirm');
+  assert.equal(exam1.finished, true);
+  assert.equal(exam1.result.correct, 7);
+  assert.equal(exam1.result.pct, 70);
+  assert.equal(exam1.result.passed, true);
+  assert.equal(sandbox.state.examHistory.length, mocksBefore + 1, 'exam mode records a mock in exam history');
+  assert.equal(sandbox.state.quizLog.length, 0, 'exam mode does not write to the learning quiz log');
+  assert.match(els['exam-bar'].className, /st-pass/);
+  assert.match(els['exam-bar'].innerHTML, /PASS/);
+  assert.match(els['exam-bar'].innerHTML, /7 of 10/);
+  assert.match(els['exam-bar'].innerHTML, /By topic/);
+  assert.equal(M.examPick(0, 'B'), false, 'answers after submit are ignored');
+  assert.equal(exam1.answers[0], exam1.qs[0].correct, 'a late answer does not change the result');
+
+  const exam2 = M.startExam();
+  assert.equal(M.examPick(0, exam2.qs[0].correct), true);
+  exam2.endsAt = Date.now() - 1;
+  M.examTick();
+  assert.equal(exam2.finished, true, 'the timer running out submits the exam');
+  assert.equal(exam2.result.timedOut, true);
+  assert.equal(exam2.result.correct, 1);
+  assert.equal(exam2.result.passed, false);
+  assert.match(els['exam-bar'].className, /st-fail/);
+  assert.match(els['exam-bar'].innerHTML, /Time is up/);
+  assert.match(els['exam-bar'].innerHTML, /FAIL/);
+  assert.equal(M.examPick(1, exam2.qs[1].correct), false, 'answers after time up are ignored');
+
+  const exam3 = M.startExam();
+  confirmResult = false;
+  assert.equal(M.examSubmit(false), false, 'submitting with blanks asks for confirmation first');
+  assert.equal(exam3.finished, false);
+  confirmResult = true;
+  assert.equal(M.examSubmit(false), true);
+  confirmResult = false;
+  assert.equal(exam3.finished, true);
+
+  const exam4 = M.startExam();
+  sandbox.generateQuestions();
+  assert.equal(exam4.finished, false, 'switching back to practice ends exam mode without submitting');
+  assert.equal(els['exam-bar'].style.display, 'none', 'the exam bar hides after leaving exam mode');
+  assert.equal(els['exam-ctl'].style.display, 'block', 'the exam control returns after leaving exam mode');
+  assert.equal(sandbox.state.examHistory.length, mocksBefore + 3, 'an abandoned exam is not recorded');
+
+  /* ---- progress backup against the stub page ---- */
+  lsData['md_exam_v2'] = JSON.stringify({ total: 1, reviewHistory: [] });
+  const backupFile = {
+    format: 'ihub-progress-backup', version: 1, saved: '2026-12-21T00:00:00.000Z',
+    states: {
+      MD: { save: { total: 20, reviewHistory: [], drill: {} }, plan: { date: '2027-01-11' } },
+      VA: { save: { total: 30, reviewHistory: [] } },
+      GA: { save: { total: 40, reviewHistory: [], quizLog: [] }, track: 'life' }
+    }
+  };
+  const keepMd = lsData['md_exam_v2'];
+  const alertsBefore = alerts.length;
+  assert.equal(M.importBackupText('not json'), false);
+  assert.ok(alerts.length > alertsBefore, 'a bad file shows a plain error');
+  assert.equal(lsData['md_exam_v2'], keepMd, 'a bad file leaves saved progress alone');
+  assert.equal(M.importBackupText(JSON.stringify({ format: 'ihub-deck', version: 1, cards: [] })), false);
+  assert.equal(lsData['md_exam_v2'], keepMd, 'a foreign file leaves saved progress alone');
+  confirmResult = false;
+  assert.equal(M.importBackupText(JSON.stringify(backupFile)), false);
+  assert.match(lastConfirm, /Maryland, Virginia, Georgia/, 'the confirm names the states in the backup');
+  assert.match(lastConfirm, /replace/i);
+  assert.equal(lsData['md_exam_v2'], keepMd, 'a cancelled import writes nothing');
+  assert.equal(lsData['va_exam_v5'], undefined);
+  confirmResult = true;
+  assert.equal(M.importBackupText(JSON.stringify(backupFile)), true);
+  confirmResult = false;
+  assert.equal(JSON.parse(lsData['md_exam_v2']).total, 20, 'import replaces MD progress');
+  assert.equal(JSON.parse(lsData['va_exam_v5']).total, 30, 'import replaces VA progress');
+  assert.equal(JSON.parse(lsData['ga_exam_v1']).total, 40, 'import replaces GA progress');
+  assert.equal(JSON.parse(lsData['ihub_plan_MD']).date, '2027-01-11', 'import carries the test date');
+  assert.equal(lsData['ihub_track_GA'], 'life', 'import carries the track choice');
+  const exported = M.backupBuild((k) => Object.prototype.hasOwnProperty.call(lsData, k) ? lsData[k] : null, Object.keys(lsData));
+  assert.equal(exported.states.MD.save.total, 20);
+  assert.equal(exported.states.VA.save.total, 30);
+  assert.equal(exported.states.GA.save.total, 40);
+  assert.equal(exported.states.MD.plan.date, '2027-01-11');
+
+  /* ---- study plan against the stub page ---- */
+  const dayPlus = (n) => {
+    const n0 = new Date();
+    const d = new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() + n);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  };
+  localStorageStub.setItem('ihub_plan_MD', JSON.stringify({ date: dayPlus(21) }));
+  assert.equal(M.planDateRead(), dayPlus(21));
+  sandbox.state.reviewHistory = [
+    { topic: 't1', question: 'Wrong one', isCorrect: false, ts: Date.now() },
+    { topic: 't1', question: 'Wrong two', isCorrect: false, ts: Date.now() }
+  ];
+  els['prog-body'].innerHTML = '';
+  sandbox.progRender();
+  assert.match(els['prog-body'].innerHTML, /Study plan to test date/);
+  assert.match(els['prog-body'].innerHTML, /21 days left/);
+  assert.match(els['prog-body'].innerHTML, /Today/);
+  assert.match(els['prog-body'].innerHTML, /Lesson: read the t2 review notes/);
+  assert.match(els['prog-body'].innerHTML, /Quiz: take the 10-question timed t2 quiz/);
+  assert.match(els['prog-body'].innerHTML, /id="st-plan-date"/);
+  els['prog-body'].innerHTML = '';
+  M.setStudyPlanDate(dayPlus(5));
+  assert.equal(JSON.parse(localStorageStub.getItem('ihub_plan_MD')).date, dayPlus(5));
+  assert.match(els['prog-body'].innerHTML, /5 days left/, 'the plan updates when the test date changes');
+  sandbox.state.reviewHistory = Array.from({ length: 5 }, (_, i) => ({ topic: 't2', question: 'Right ' + i, isCorrect: true, ts: Date.now() }));
+  els['prog-body'].innerHTML = '';
+  sandbox.progRender();
+  assert.match(els['prog-body'].innerHTML, /Lesson: read the t1 review notes/);
+  assert.doesNotMatch(els['prog-body'].innerHTML, /Lesson: read the t2 review notes/, 'a ready topic drops out of the daily plan');
   /* Daily review: count, queue, and the done state when the queue is empty. */
   assert.equal(els['daily-start'].disabled, true, 'nothing is due after a clear');
   assert.match(els['daily-start'].innerHTML, /Daily review done/);
