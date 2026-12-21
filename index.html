@@ -65,9 +65,17 @@
     margin-bottom: 20px;
   }
 
+  .pilot {margin:0 0 38px; padding:24px; border:1px solid #dbe7e7; border-radius:16px; background:#fff;}
+  .pilot h2 {margin:6px 0; font-size:1.45rem;}
+  .pilot p {line-height:1.55; color:#3e5066;}
+  .pilot .eyebrow {color:#155c3f; font-size:.8rem; font-weight:750; letter-spacing:.06em; text-transform:uppercase;}
+  .pilot-links {display:flex; flex-wrap:wrap; gap:10px; margin-top:15px;}
+  .pilot-links a {display:inline-flex; align-items:center; min-height:44px; border:1px solid #1b6f50; border-radius:9px; padding:8px 13px; color:#155c3f; font-weight:700; text-decoration:none;}
+  .pilot-links a:first-child {background:#155c3f;color:#fff;}
+  .pilot-links a:focus-visible {outline:3px solid #3b73b8; outline-offset:3px;}
   .cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
     gap: 24px;
     margin-bottom: 48px;
   }
@@ -252,6 +260,16 @@
 </header>
 
 <main>
+  <section class="pilot" aria-labelledby="pilot-title">
+    <p class="eyebrow">Maryland pilot</p>
+    <h2 id="pilot-title">From exam day to client conversations</h2>
+    <p>Start a guided study session, practice explaining a policy, or run a short team drill.</p>
+    <div class="pilot-links">
+      <a data-exam-launch href="MD_Exam_Prep.html">Pass the Exam</a>
+      <a href="MD_Conversation_Lab.html">Practice a Presentation</a>
+      <a href="Coach_Huddle.html">Open Coach Huddle</a>
+    </div>
+  </section>
   <p class="section-label">Choose Your State Exam</p>
 
   <div class="cards">
@@ -398,7 +416,7 @@
   var t=String(new URLSearchParams(location.search).get('team')||'').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,30);
   if(!t)return;
   try{localStorage.setItem('ihub_team',t);}catch(e){}
-  document.querySelectorAll('a.card').forEach(function(a){a.href=a.getAttribute('href').split('?')[0]+'?team='+t;});
+  document.querySelectorAll('a.card, a[data-exam-launch]').forEach(function(a){a.href=a.getAttribute('href').split('?')[0]+'?team='+t;});
 }catch(e){}})();
 </script>
 </body>

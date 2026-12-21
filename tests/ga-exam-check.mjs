@@ -839,5 +839,6 @@ assert.match(page.progReportText(), /Guessed last try: 1/, 'GA the report counts
 
 console.log('ga-exam-check: ok', page.__bank.length, 'questions');
 
-const extra = spawnSync(process.execPath, [new URL('./md-va-exam-check.mjs', import.meta.url).pathname], { stdio: 'inherit' });
+const { fileURLToPath } = await import('node:url');
+const extra = spawnSync(process.execPath, [fileURLToPath(new URL('./md-va-exam-check.mjs', import.meta.url))], { stdio: 'inherit' });
 if (extra.status !== 0) process.exit(extra.status || 1);

@@ -8,6 +8,13 @@ Static study pages for life and health licensing practice.
 
 `STUDY_PLAN.md` is the Maryland and Virginia study handoff. It is not a Georgia plan.
 
+## Maryland study and presentation pilot
+
+- **Today:** start a guided session using due items and outline-weighted gaps, or do a five-question sprint. Only answers within the active Today set count toward finishing it.
+- **Ready to Book?** A practice signal, not a pass prediction. It uses two full timed mocks on different days for the selected track within 21 days, domain coverage, and first-seen scored questions. First-seen is based on this browser’s practice history and the retained mock records. Old, half-length, other-track, and mini mocks still appear in the existing report, but do not qualify as booking evidence.
+- **Client Conversation Lab:** three fictional two-turn cases with private, in-page writing, a self-check, sample responses, and public source cards. No responses are saved or sent. Product-specific policy details must be checked against approved current material before use with clients.
+- **Coach Huddle:** learners choose whether to share their ordinary copied Progress Report. The coach inputs an alias and report locally and sees group areas to practice plus a 15-minute teach-back. It does not use the existing sync service, and the worksheet is not persisted.
+
 ## Editing the confidence layer
 
 What the three exam pages share about confidence - the state machine behind a knew, guessed or skipped answer, known counts, guessed and skipped totals, calibration, and the confidence lines of the progress report - lives in `ihub_confidence.js`.

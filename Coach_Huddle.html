@@ -1,0 +1,1277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coach Huddle | Insurance Exam Study Hub</title>
+<style>
+:root{color-scheme:light;--ink:#19233b;--muted:#475569;--accent:#166148;--paper:#fff;--bg:#f4f6f9;--edge:#d6e0e8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 system-ui,sans-serif}header{background:#182341;color:white;padding:2.25rem 1.25rem}header div,main{max-width:68rem;margin:auto}header a{color:#a6f2cf}h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.08;margin:.5rem 0}header p{max-width:46rem;margin:.7rem 0;color:#e2e8f0}.eyebrow{font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;font-weight:700}main{padding:1rem 1rem 3rem}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem}section{background:var(--paper);border:1px solid var(--edge);border-radius:16px;padding:clamp(1rem,3vw,1.5rem);margin-bottom:1rem;min-width:0}h2{margin:0 0 .5rem;font-size:1.35rem}h3{margin:.75rem 0 .25rem;font-size:1.12rem}p{margin:.45rem 0 .8rem}label{display:block;font-weight:650;margin:.65rem 0 .25rem}input:not([type=checkbox]),textarea,select{background:white;color:var(--ink);border:1px solid #64748b;border-radius:8px;width:100%;padding:.65rem;font:inherit}textarea{resize:vertical}input[type=checkbox]{inline-size:1.15rem;block-size:1.15rem;vertical-align:middle;margin:0 .35rem .15rem 0}button{border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:white;font:inherit;font-weight:650;padding:.5rem .8rem;min-height:44px;cursor:pointer}.secondary{background:white;color:var(--accent)}button:disabled{cursor:not-allowed;opacity:.55}:focus-visible{outline:3px solid #2463bd;outline-offset:3px}.actions{display:flex;gap:.55rem;flex-wrap:wrap;margin-top:.8rem}.hint{color:var(--muted);font-size:.92rem}.status{margin:.6rem 0 0;min-height:1.5rem}.error{color:#a32121}.list{list-style:none;padding:0;margin:.7rem 0}.list li{display:flex;gap:.8rem;justify-content:space-between;align-items:center;padding:.45rem 0;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}.list small{display:block;color:var(--muted)}.focus{background:#eef8f3;padding:.8rem 1rem;border-radius:10px;overflow-wrap:anywhere}.agenda{padding-left:1.25rem}.agenda li{margin:.45rem 0}.clock{font-size:1.5rem;font-weight:750;font-variant-numeric:tabular-nums}.answer{background:#eef8f3;border-left:4px solid var(--accent);padding:.7rem 1rem;margin:.7rem 0}[hidden]{display:none!important}@media(max-width:690px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div><a href="index.html">Back to Insurance Hub</a><p class="eyebrow">Team study • offline</p><h1>Coach Huddle</h1><p>Use the results teammates choose to share, then lead a short group drill on the exam domain that needs the most work.</p></div></header>
+<main>
+<div class="grid">
+<section aria-labelledby="import-title">
+<h2 id="import-title">1. Add a shared report</h2>
+<p class="hint">Ask the learner to use <strong>Progress Report → Copy report</strong> on their exam page. Paste that text, not a backup file. Use an alias, not a real name. Only the known-answer domain totals are kept until you clear or close this tab. Nothing is saved or sent.</p>
+<form id="import-form">
+<label for="alias">Learner alias</label><input id="alias" maxlength="30" autocomplete="off" placeholder="Example: Bluebird" required>
+<label for="track">Learner’s exam track</label><select id="track" required><option value="" selected>Choose the track on their exam page</option><option value="combo">Combined exam</option><option value="life">Life only</option><option value="health">Health / Accident &amp; Sickness only</option></select>
+<label for="report">Copied progress report</label><textarea id="report" required rows="5" maxlength="24000" autocomplete="off" spellcheck="false"></textarea>
+<label><input type="checkbox" id="consent" required> This learner chose to share this report for coaching.</label>
+<div class="actions"><button id="add" type="submit">Add report</button></div>
+<p id="import-status" class="status" role="status"></p>
+</form>
+</section>
+<section aria-labelledby="team-title">
+<h2 id="team-title">2. Find the team focus</h2>
+<label for="cohort">Exam cohort</label><select id="cohort"></select>
+<p id="people-summary" class="hint" role="status"></p>
+<ul id="people" class="list"></ul>
+<div id="focus" class="focus" aria-live="polite"></div>
+<p class="hint">A domain needs at least 5 known answers from each of 2 learners. We compare the average of those learners’ rates so one prolific learner doesn’t dominate. Shared practice numbers aren’t exam predictions.</p>
+<button id="clear" type="button" class="secondary" disabled>Clear all shared reports</button>
+</section>
+</div>
+<section aria-labelledby="drill-title">
+<h2 id="drill-title">3. Run the 15-minute drill</h2>
+<ol class="agenda"><li><strong>0–3 min:</strong> Everyone picks an answer quietly.</li><li><strong>3–10 min:</strong> Take turns explaining the rule behind your pick. Ask which nearby answer was tempting and why.</li><li><strong>10–15 min:</strong> Reveal the example, compare reasoning, then have everyone explain the rule again without notes.</li></ol>
+<p id="drill-topic" class="hint"></p>
+<div class="actions"><button id="start" type="button" disabled>Start drill</button><button id="reset" type="button" class="secondary" hidden>Reset drill</button></div>
+<div id="exercise" hidden>
+<p><span class="clock" id="clock" aria-label="Time remaining">15:00</span> <span id="stage" role="status"></span></p>
+<h3 id="question" tabindex="-1"></h3><ol id="options" type="A"></ol>
+<label for="reason">Write the group’s reasoning before revealing the answer</label><textarea id="reason" maxlength="700" rows="3" autocomplete="off" spellcheck="false"></textarea>
+<div class="actions"><button id="reveal" type="button" disabled>Reveal answer and explanation</button></div>
+<div class="answer" id="answer" hidden><h3 id="correct" tabindex="-1"></h3><p id="explanation"></p><p><strong>Before you finish:</strong> Have each learner write one thing to review before the next huddle.</p></div>
+</div>
+</section>
+</main>
+<script id="coach-drills" type="application/json">{
+ "MD-combo": {
+  "Insurance Regulation (incl. MD state law)": {
+   "question": "Which state agency regulates the insurance industry in Maryland?",
+   "options": {
+    "A": "Maryland Department of Financial Regulation",
+    "B": "Maryland Insurance Administration (MIA)",
+    "C": "Maryland Office of Financial Regulation",
+    "D": "Maryland Department of Commerce"
+   },
+   "correct": "B",
+   "explanation": "The Maryland Insurance Administration (MIA) is the state agency responsible for regulating the insurance industry in Maryland. The Insurance Commissioner heads the MIA and is appointed by the Governor. The MIA licenses producers, approves policy forms and rates, and enforces Maryland insurance law."
+  },
+  "General Insurance": {
+   "question": "Insurance is best defined as a mechanism that:",
+   "options": {
+    "A": "Eliminates all financial risk from the insured",
+    "B": "Transfers financial risk from an individual to a group through pooling",
+    "C": "Guarantees no loss will ever occur",
+    "D": "Invests premiums to generate returns for policyholders"
+   },
+   "correct": "B",
+   "explanation": "Insurance works by pooling the financial risks of many individuals. Premiums from all members fund losses incurred by the few. Risk is not eliminated — it is transferred from the individual to the insurer (and spread across all policyholders)."
+  },
+  "Life Insurance Basics": {
+   "question": "The purpose of life insurance underwriting is to:",
+   "options": {
+    "A": "Generate maximum premium revenue for the insurer",
+    "B": "Assess and classify applicants according to their mortality risk to ensure fair pricing and prevent adverse selection",
+    "C": "Guarantee every applicant is offered coverage",
+    "D": "Maximize the number of policies issued"
+   },
+   "correct": "B",
+   "explanation": "Underwriting evaluates the risk each applicant presents and classifies them appropriately (preferred, standard, substandard, or declined). Without underwriting, healthy people would be overcharged and sick people undercharged — leading to adverse selection where only high-risk people buy insurance, making it unaffordable."
+  },
+  "Life Insurance Policies": {
+   "question": "Which type of life insurance provides a guaranteed death benefit as long as premiums are paid, with no cash value accumulation?",
+   "options": {
+    "A": "Whole life insurance",
+    "B": "Universal life insurance",
+    "C": "Term life insurance",
+    "D": "Variable life insurance"
+   },
+   "correct": "C",
+   "explanation": "Term life insurance provides pure death protection for a specified period (term). If the insured dies during the term, the face amount is paid. If the insured outlives the term, no benefit is paid and no cash value has accumulated. Term is the least expensive form of life insurance for a given face amount."
+  },
+  "Life Policy Provisions, Options & Riders": {
+   "question": "The 'grace period' provision in a life insurance policy ensures:",
+   "options": {
+    "A": "A 10-day free-look right after delivery",
+    "B": "Coverage continues for 31 days after a missed premium due date, giving time to pay",
+    "C": "Automatic premium payment from cash value",
+    "D": "The policy cannot lapse in the first 2 years"
+   },
+   "correct": "B",
+   "explanation": "The standard grace period for life insurance is 31 days. If the insured dies during the grace period (before the overdue premium is paid), the insurer pays the death benefit minus the overdue premium. After the grace period, the policy lapses (unless nonforfeiture options apply)."
+  },
+  "Annuities": {
+   "question": "An annuity is a financial contract that primarily provides:",
+   "options": {
+    "A": "A death benefit paid to beneficiaries",
+    "B": "A stream of income payments — the systematic liquidation of an accumulated fund",
+    "C": "Tax-free investment growth for college funding",
+    "D": "A lump-sum payment upon disability"
+   },
+   "correct": "B",
+   "explanation": "While life insurance protects against dying too soon, an annuity protects against living too long — outliving one's savings. An annuity accumulates a fund (accumulation phase) and then converts it to a stream of income payments (distribution/annuitization phase). The insurer bears the risk that the annuitant will live longer than expected."
+  },
+  "Federal Tax — Life & Annuities": {
+   "question": "Which type of IRA allows individuals who are not covered by an employer plan to take a full tax deduction on contributions regardless of income?",
+   "options": {
+    "A": "Roth IRA",
+    "B": "SEP-IRA",
+    "C": "Traditional IRA",
+    "D": "SIMPLE IRA"
+   },
+   "correct": "C",
+   "explanation": "Individuals who are not covered by an employer-sponsored retirement plan may deduct the full Traditional IRA contribution regardless of income. If covered by a workplace plan, deductibility phases out at certain income levels."
+  },
+  "Qualified Plans": {
+   "question": "Which retirement plan type requires the employer to make contributions based on a formula, regardless of profit levels?",
+   "options": {
+    "A": "Profit-sharing plan",
+    "B": "Defined benefit plan",
+    "C": "SIMPLE IRA",
+    "D": "403(b) plan"
+   },
+   "correct": "B",
+   "explanation": "A defined benefit plan promises a specific monthly benefit at retirement, determined by a formula (often based on salary and years of service). The employer bears the investment risk and must fund the plan sufficiently to meet this obligation, regardless of profitability."
+  },
+  "Health Insurance Basics": {
+   "question": "Under the ACA, what is the maximum out-of-pocket limit for an individual in an ACA-compliant health plan (2024)?",
+   "options": {
+    "A": "$5,000",
+    "B": "$7,550",
+    "C": "$9,450",
+    "D": "$9,450 — this figure varies annually by CMS"
+   },
+   "correct": "C",
+   "explanation": "For 2024, the ACA out-of-pocket maximum for self-only coverage is $9,450. Plans cannot require individuals to pay more than this amount in in-network cost-sharing (deductibles, copayments, and coinsurance combined) per plan year."
+  },
+  "Individual Health Policy Provisions": {
+   "question": "Which health policy provision gives the policyholder a period of time to review the policy and return it for a full premium refund?",
+   "options": {
+    "A": "Grace period",
+    "B": "Free-look period",
+    "C": "Probationary period",
+    "D": "Open enrollment period"
+   },
+   "correct": "B",
+   "explanation": "The free-look provision allows the policyholder a specified number of days (typically 10 days for most policies; Maryland requires a minimum 10-day free-look period) to review the policy after delivery and return it for a full refund if not satisfied."
+  },
+  "Disability Income & Related Insurance": {
+   "question": "Which disability income policy provision prevents an insured from receiving benefits greater than their pre-disability earned income?",
+   "options": {
+    "A": "Elimination period",
+    "B": "Waiver of premium",
+    "C": "Residual/partial disability clause",
+    "D": "Non-duplication or offset provision"
+   },
+   "correct": "D",
+   "explanation": "Non-duplication (or coordination of benefits) provisions and offset clauses prevent an insured from receiving total disability income exceeding their pre-disability income. This prevents over-insurance, which could reduce incentive to return to work."
+  },
+  "Medical Plans": {
+   "question": "In an HMO, a member who seeks care from an out-of-network provider without a referral will generally:",
+   "options": {
+    "A": "Receive full coverage at a slightly reduced benefit",
+    "B": "Pay a higher copayment but still receive some coverage",
+    "C": "Receive no coverage except in a true emergency",
+    "D": "Need to pay a separate out-of-network deductible"
+   },
+   "correct": "C",
+   "explanation": "HMOs (Health Maintenance Organizations) typically provide no coverage for non-emergency services received outside the network without prior authorization. Members must use network providers and generally need a referral from their PCP to see a specialist."
+  },
+  "Group Health Insurance": {
+   "question": "When an employer buys a group health policy, what does each covered employee normally receive?",
+   "options": {
+    "A": "A copy of the employer's master policy endorsed to the employee",
+    "B": "A certificate summarizing the coverage under the master policy",
+    "C": "A separate individual policy issued in the employee's own name and rated on their health",
+    "D": "A binder that becomes coverage only after the employee passes underwriting"
+   },
+   "correct": "B",
+   "explanation": "The employer or other plan sponsor holds the master policy and is the policyholder. Each participant gets a certificate of coverage that describes the benefits, exclusions and limits but is not itself the contract with the insurer."
+  },
+  "Dental Insurance": {
+   "question": "Which dental services are most often covered at 100% without a deductible?",
+   "options": {
+    "A": "Crowns, bridges, and dentures",
+    "B": "Orthodontia and implant surgery",
+    "C": "Preventive care such as exams and cleanings",
+    "D": "Major restorative work such as root canals and periodontal surgery"
+   },
+   "correct": "C",
+   "explanation": "Dental plans usually pay preventive services in full to encourage regular care and avoid larger claims later. Restorative and major services are then subject to a deductible and coinsurance."
+  },
+  "Senior Citizens & Special Needs": {
+   "question": "Medicare Part A covers which of the following services?",
+   "options": {
+    "A": "Physician office visits and outpatient surgeries",
+    "B": "Prescription drugs for outpatient use",
+    "C": "Inpatient hospital care, skilled nursing facility care, and hospice care",
+    "D": "Routine dental, vision, and hearing care"
+   },
+   "correct": "C",
+   "explanation": "Medicare Part A (hospital insurance) covers inpatient hospital care, skilled nursing facility (SNF) care following a qualifying hospital stay, hospice care, and limited home health care. Part A is generally premium-free for those with 40+ work credits."
+  },
+  "Federal Tax — Health Insurance": {
+   "question": "Premiums an employer pays for group health coverage are:",
+   "options": {
+    "A": "Deductible to the employer and excluded from the employee's income",
+    "B": "Deductible to the employer but reported as taxable wages for each covered employee",
+    "C": "Nondeductible to the employer and taxable to the employee",
+    "D": "Deductible only if the plan is individually underwritten for each employee"
+   },
+   "correct": "A",
+   "explanation": "An employer's share of group health premiums is an ordinary business expense, so it is deductible. The value of that coverage is excluded from the employee's gross income."
+  }
+ },
+ "MD-life": {
+  "Insurance Regulation (incl. MD state law)": {
+   "question": "Which state agency regulates the insurance industry in Maryland?",
+   "options": {
+    "A": "Maryland Department of Financial Regulation",
+    "B": "Maryland Insurance Administration (MIA)",
+    "C": "Maryland Office of Financial Regulation",
+    "D": "Maryland Department of Commerce"
+   },
+   "correct": "B",
+   "explanation": "The Maryland Insurance Administration (MIA) is the state agency responsible for regulating the insurance industry in Maryland. The Insurance Commissioner heads the MIA and is appointed by the Governor. The MIA licenses producers, approves policy forms and rates, and enforces Maryland insurance law."
+  },
+  "General Insurance": {
+   "question": "Insurance is best defined as a mechanism that:",
+   "options": {
+    "A": "Eliminates all financial risk from the insured",
+    "B": "Transfers financial risk from an individual to a group through pooling",
+    "C": "Guarantees no loss will ever occur",
+    "D": "Invests premiums to generate returns for policyholders"
+   },
+   "correct": "B",
+   "explanation": "Insurance works by pooling the financial risks of many individuals. Premiums from all members fund losses incurred by the few. Risk is not eliminated — it is transferred from the individual to the insurer (and spread across all policyholders)."
+  },
+  "Life Insurance Basics": {
+   "question": "The purpose of life insurance underwriting is to:",
+   "options": {
+    "A": "Generate maximum premium revenue for the insurer",
+    "B": "Assess and classify applicants according to their mortality risk to ensure fair pricing and prevent adverse selection",
+    "C": "Guarantee every applicant is offered coverage",
+    "D": "Maximize the number of policies issued"
+   },
+   "correct": "B",
+   "explanation": "Underwriting evaluates the risk each applicant presents and classifies them appropriately (preferred, standard, substandard, or declined). Without underwriting, healthy people would be overcharged and sick people undercharged — leading to adverse selection where only high-risk people buy insurance, making it unaffordable."
+  },
+  "Life Insurance Policies": {
+   "question": "Which type of life insurance provides a guaranteed death benefit as long as premiums are paid, with no cash value accumulation?",
+   "options": {
+    "A": "Whole life insurance",
+    "B": "Universal life insurance",
+    "C": "Term life insurance",
+    "D": "Variable life insurance"
+   },
+   "correct": "C",
+   "explanation": "Term life insurance provides pure death protection for a specified period (term). If the insured dies during the term, the face amount is paid. If the insured outlives the term, no benefit is paid and no cash value has accumulated. Term is the least expensive form of life insurance for a given face amount."
+  },
+  "Life Policy Provisions, Options & Riders": {
+   "question": "The 'grace period' provision in a life insurance policy ensures:",
+   "options": {
+    "A": "A 10-day free-look right after delivery",
+    "B": "Coverage continues for 31 days after a missed premium due date, giving time to pay",
+    "C": "Automatic premium payment from cash value",
+    "D": "The policy cannot lapse in the first 2 years"
+   },
+   "correct": "B",
+   "explanation": "The standard grace period for life insurance is 31 days. If the insured dies during the grace period (before the overdue premium is paid), the insurer pays the death benefit minus the overdue premium. After the grace period, the policy lapses (unless nonforfeiture options apply)."
+  },
+  "Annuities": {
+   "question": "An annuity is a financial contract that primarily provides:",
+   "options": {
+    "A": "A death benefit paid to beneficiaries",
+    "B": "A stream of income payments — the systematic liquidation of an accumulated fund",
+    "C": "Tax-free investment growth for college funding",
+    "D": "A lump-sum payment upon disability"
+   },
+   "correct": "B",
+   "explanation": "While life insurance protects against dying too soon, an annuity protects against living too long — outliving one's savings. An annuity accumulates a fund (accumulation phase) and then converts it to a stream of income payments (distribution/annuitization phase). The insurer bears the risk that the annuitant will live longer than expected."
+  },
+  "Federal Tax — Life & Annuities": {
+   "question": "Which type of IRA allows individuals who are not covered by an employer plan to take a full tax deduction on contributions regardless of income?",
+   "options": {
+    "A": "Roth IRA",
+    "B": "SEP-IRA",
+    "C": "Traditional IRA",
+    "D": "SIMPLE IRA"
+   },
+   "correct": "C",
+   "explanation": "Individuals who are not covered by an employer-sponsored retirement plan may deduct the full Traditional IRA contribution regardless of income. If covered by a workplace plan, deductibility phases out at certain income levels."
+  },
+  "Qualified Plans": {
+   "question": "Which retirement plan type requires the employer to make contributions based on a formula, regardless of profit levels?",
+   "options": {
+    "A": "Profit-sharing plan",
+    "B": "Defined benefit plan",
+    "C": "SIMPLE IRA",
+    "D": "403(b) plan"
+   },
+   "correct": "B",
+   "explanation": "A defined benefit plan promises a specific monthly benefit at retirement, determined by a formula (often based on salary and years of service). The employer bears the investment risk and must fund the plan sufficiently to meet this obligation, regardless of profitability."
+  }
+ },
+ "MD-health": {
+  "Insurance Regulation (incl. MD state law)": {
+   "question": "Which state agency regulates the insurance industry in Maryland?",
+   "options": {
+    "A": "Maryland Department of Financial Regulation",
+    "B": "Maryland Insurance Administration (MIA)",
+    "C": "Maryland Office of Financial Regulation",
+    "D": "Maryland Department of Commerce"
+   },
+   "correct": "B",
+   "explanation": "The Maryland Insurance Administration (MIA) is the state agency responsible for regulating the insurance industry in Maryland. The Insurance Commissioner heads the MIA and is appointed by the Governor. The MIA licenses producers, approves policy forms and rates, and enforces Maryland insurance law."
+  },
+  "General Insurance": {
+   "question": "Insurance is best defined as a mechanism that:",
+   "options": {
+    "A": "Eliminates all financial risk from the insured",
+    "B": "Transfers financial risk from an individual to a group through pooling",
+    "C": "Guarantees no loss will ever occur",
+    "D": "Invests premiums to generate returns for policyholders"
+   },
+   "correct": "B",
+   "explanation": "Insurance works by pooling the financial risks of many individuals. Premiums from all members fund losses incurred by the few. Risk is not eliminated — it is transferred from the individual to the insurer (and spread across all policyholders)."
+  },
+  "Health Insurance Basics": {
+   "question": "Under the ACA, what is the maximum out-of-pocket limit for an individual in an ACA-compliant health plan (2024)?",
+   "options": {
+    "A": "$5,000",
+    "B": "$7,550",
+    "C": "$9,450",
+    "D": "$9,450 — this figure varies annually by CMS"
+   },
+   "correct": "C",
+   "explanation": "For 2024, the ACA out-of-pocket maximum for self-only coverage is $9,450. Plans cannot require individuals to pay more than this amount in in-network cost-sharing (deductibles, copayments, and coinsurance combined) per plan year."
+  },
+  "Individual Health Policy Provisions": {
+   "question": "Which health policy provision gives the policyholder a period of time to review the policy and return it for a full premium refund?",
+   "options": {
+    "A": "Grace period",
+    "B": "Free-look period",
+    "C": "Probationary period",
+    "D": "Open enrollment period"
+   },
+   "correct": "B",
+   "explanation": "The free-look provision allows the policyholder a specified number of days (typically 10 days for most policies; Maryland requires a minimum 10-day free-look period) to review the policy after delivery and return it for a full refund if not satisfied."
+  },
+  "Disability Income & Related Insurance": {
+   "question": "Which disability income policy provision prevents an insured from receiving benefits greater than their pre-disability earned income?",
+   "options": {
+    "A": "Elimination period",
+    "B": "Waiver of premium",
+    "C": "Residual/partial disability clause",
+    "D": "Non-duplication or offset provision"
+   },
+   "correct": "D",
+   "explanation": "Non-duplication (or coordination of benefits) provisions and offset clauses prevent an insured from receiving total disability income exceeding their pre-disability income. This prevents over-insurance, which could reduce incentive to return to work."
+  },
+  "Medical Plans": {
+   "question": "In an HMO, a member who seeks care from an out-of-network provider without a referral will generally:",
+   "options": {
+    "A": "Receive full coverage at a slightly reduced benefit",
+    "B": "Pay a higher copayment but still receive some coverage",
+    "C": "Receive no coverage except in a true emergency",
+    "D": "Need to pay a separate out-of-network deductible"
+   },
+   "correct": "C",
+   "explanation": "HMOs (Health Maintenance Organizations) typically provide no coverage for non-emergency services received outside the network without prior authorization. Members must use network providers and generally need a referral from their PCP to see a specialist."
+  },
+  "Group Health Insurance": {
+   "question": "When an employer buys a group health policy, what does each covered employee normally receive?",
+   "options": {
+    "A": "A copy of the employer's master policy endorsed to the employee",
+    "B": "A certificate summarizing the coverage under the master policy",
+    "C": "A separate individual policy issued in the employee's own name and rated on their health",
+    "D": "A binder that becomes coverage only after the employee passes underwriting"
+   },
+   "correct": "B",
+   "explanation": "The employer or other plan sponsor holds the master policy and is the policyholder. Each participant gets a certificate of coverage that describes the benefits, exclusions and limits but is not itself the contract with the insurer."
+  },
+  "Dental Insurance": {
+   "question": "Which dental services are most often covered at 100% without a deductible?",
+   "options": {
+    "A": "Crowns, bridges, and dentures",
+    "B": "Orthodontia and implant surgery",
+    "C": "Preventive care such as exams and cleanings",
+    "D": "Major restorative work such as root canals and periodontal surgery"
+   },
+   "correct": "C",
+   "explanation": "Dental plans usually pay preventive services in full to encourage regular care and avoid larger claims later. Restorative and major services are then subject to a deductible and coinsurance."
+  },
+  "Senior Citizens & Special Needs": {
+   "question": "Medicare Part A covers which of the following services?",
+   "options": {
+    "A": "Physician office visits and outpatient surgeries",
+    "B": "Prescription drugs for outpatient use",
+    "C": "Inpatient hospital care, skilled nursing facility care, and hospice care",
+    "D": "Routine dental, vision, and hearing care"
+   },
+   "correct": "C",
+   "explanation": "Medicare Part A (hospital insurance) covers inpatient hospital care, skilled nursing facility (SNF) care following a qualifying hospital stay, hospice care, and limited home health care. Part A is generally premium-free for those with 40+ work credits."
+  },
+  "Federal Tax — Health Insurance": {
+   "question": "Premiums an employer pays for group health coverage are:",
+   "options": {
+    "A": "Deductible to the employer and excluded from the employee's income",
+    "B": "Deductible to the employer but reported as taxable wages for each covered employee",
+    "C": "Nondeductible to the employer and taxable to the employee",
+    "D": "Deductible only if the plan is individually underwritten for each employee"
+   },
+   "correct": "A",
+   "explanation": "An employer's share of group health premiums is an ordinary business expense, so it is deductible. The value of that coverage is excluded from the employee's gross income."
+  }
+ },
+ "VA-combo": {
+  "Insurance Regulation": {
+   "question": "In Virginia, the grace period for life insurance premium payments is:",
+   "options": {
+    "A": "7 days",
+    "B": "10 days",
+    "C": "21 days",
+    "D": "31 days"
+   },
+   "correct": "D",
+   "explanation": "Virginia requires a minimum 31-day grace period for life insurance policies. During the grace period, the policy remains in force even if the premium has not been paid. If the insured dies during the grace period, the insurer pays the death benefit minus the overdue premium. After 31 days without payment, the policy lapses and the nonforfeiture options take effect."
+  },
+  "General Insurance": {
+   "question": "Which of the following BEST describes the law of large numbers as it applies to insurance?",
+   "options": {
+    "A": "The larger the group, the more accurately losses can be predicted",
+    "B": "Insurance companies must write a minimum number of policies to operate legally",
+    "C": "Insurers must maintain large cash reserves to pay all claims immediately",
+    "D": "The more policies sold, the higher the premium for each insured"
+   },
+   "correct": "A",
+   "explanation": "The law of large numbers states that as the number of similar exposure units increases, the more closely actual losses will match expected losses. This allows insurers to predict future losses with greater accuracy and set premiums appropriately. It does not relate to legal minimums, reserves, or premium levels directly."
+  },
+  "Life Insurance Basics": {
+   "question": "Which of the following is a non-medical source of underwriting information?",
+   "options": {
+    "A": "Attending physician's statement",
+    "B": "Medical Information Bureau (MIB) report",
+    "C": "Blood and urine test results",
+    "D": "EKG results"
+   },
+   "correct": "B",
+   "explanation": "The Medical Information Bureau (MIB) is a non-medical underwriting source — it is a cooperative database of coded medical information shared among member insurers. It helps detect fraud and omissions on applications. The attending physician's statement, blood/urine tests, and EKG are all medical sources of underwriting information. MIB does not make underwriting decisions; it only provides information to insurers."
+  },
+  "Life Insurance Policies": {
+   "question": "Which type of life insurance provides coverage for a specific period and pays a death benefit only if the insured dies during that period?",
+   "options": {
+    "A": "Whole life",
+    "B": "Universal life",
+    "C": "Term life",
+    "D": "Variable life"
+   },
+   "correct": "C",
+   "explanation": "Term life insurance provides pure death protection for a specific period (e.g., 10, 20, or 30 years). If the insured dies during the term, the beneficiary receives the death benefit. If the insured survives the term, the coverage expires with no cash value paid out. Term is the most affordable type of life insurance because it builds no cash value."
+  },
+  "Life Policy Provisions, Options & Riders": {
+   "question": "What is the default nonforfeiture option in Virginia if the policyowner does not make a selection?",
+   "options": {
+    "A": "Cash surrender value",
+    "B": "Reduced paid-up insurance",
+    "C": "Extended term insurance",
+    "D": "Automatic premium loan"
+   },
+   "correct": "C",
+   "explanation": "In Virginia, if a policyowner does not select a nonforfeiture option, the default is extended term insurance. This uses the policy's cash value to purchase term insurance for the full original face amount for as long a period as the cash value will support. Nonforfeiture options ensure that the policyowner receives value if premiums are stopped."
+  },
+  "Annuities": {
+   "question": "The primary purpose of an annuity is to:",
+   "options": {
+    "A": "Provide a large lump sum at death",
+    "B": "Protect against the risk of outliving one's income (longevity risk)",
+    "C": "Generate tax-free retirement income",
+    "D": "Replace term life insurance at retirement"
+   },
+   "correct": "B",
+   "explanation": "Annuities are designed to address longevity risk — the risk of outliving your money. During the accumulation phase, funds grow tax-deferred. During the annuitization (distribution) phase, the insurer makes periodic payments to the annuitant for a set period or for life. Unlike life insurance (which protects against dying too soon), annuities protect against living too long."
+  },
+  "Federal Tax — Life & Annuities": {
+   "question": "Early withdrawals from a traditional IRA before age 59½ are subject to:",
+   "options": {
+    "A": "A 10% IRS penalty plus ordinary income tax on the distribution",
+    "B": "A 20% mandatory withholding with no additional penalty",
+    "C": "Only ordinary income tax — no penalty applies to IRAs",
+    "D": "A 25% penalty if the IRA is less than 2 years old, 10% thereafter"
+   },
+   "correct": "A",
+   "explanation": "Traditional IRA withdrawals before age 59½ are subject to both ordinary income tax AND a 10% early withdrawal penalty. The 10% penalty applies to the taxable portion. Exceptions to the 10% penalty include: death, disability, substantially equal periodic payments (72(t)), first-time home purchase (up to $10,000 lifetime), qualified higher education expenses, health insurance premiums during unemployment, and unreimbursed medical expenses exceeding 7.5% of AGI."
+  },
+  "Qualified Plans": {
+   "question": "The 2026 IRA contribution limit for an individual UNDER age 50 is:",
+   "options": {
+    "A": "$6,000",
+    "B": "$6,500",
+    "C": "$7,000",
+    "D": "$7,500"
+   },
+   "correct": "D",
+   "explanation": "For 2026, the IRA contribution limit is $7,500 for individuals under age 50 and $8,600 for individuals age 50 and older (the catch-up contribution amount). These limits apply to both traditional and Roth IRAs combined. Contributions must be from earned income (wages, salaries, etc.) and cannot exceed the individual's earned income for the year."
+  },
+  "Health Insurance Basics": {
+   "question": "Under the ACA, young adults can remain on a parent's health insurance plan until age:",
+   "options": {
+    "A": "21",
+    "B": "23",
+    "C": "25",
+    "D": "26"
+   },
+   "correct": "D",
+   "explanation": "The Affordable Care Act (ACA) requires health insurance plans that provide dependent coverage to allow young adults to remain on their parent's plan until age 26, regardless of marital status, financial dependency, student status, or whether they have access to coverage through their own employer. This applies to both individual and group plans. Virginia uses Healthcare.gov (the federal marketplace) — it does not have a state-run exchange."
+  },
+  "Individual Health Policy Provisions": {
+   "question": "Under the mandatory notice of claim provision, an insured must notify the insurer of a claim within how many days of a loss?",
+   "options": {
+    "A": "10 days",
+    "B": "20 days",
+    "C": "30 days",
+    "D": "90 days"
+   },
+   "correct": "B",
+   "explanation": "Virginia's mandatory health insurance provisions require the insured to notify the insurer of a claim within 20 days of the loss (or as soon as reasonably possible). After receiving notice, the insurer must provide claim forms within 15 days. The insured then has 90 days to submit proof of loss. These timeframes are designed to protect both the insured and insurer during the claims process."
+  },
+  "Disability Income & Related Insurance": {
+   "question": "Which disability definition is MOST favorable to the insured?",
+   "options": {
+    "A": "Any occupation",
+    "B": "Own occupation",
+    "C": "Gainful occupation",
+    "D": "Modified own occupation"
+   },
+   "correct": "B",
+   "explanation": "Own-occupation disability is the most liberal (favorable) definition for the insured. It pays benefits if the insured cannot perform the duties of THEIR specific occupation — even if they could work in another field. For example, a surgeon who loses hand function could collect benefits while working as a teacher. Any-occupation is the strictest — benefits only pay if the insured cannot work in ANY occupation for which they are reasonably suited."
+  },
+  "Medical Plans": {
+   "question": "Which managed care plan requires members to select a primary care physician (PCP) who coordinates all care?",
+   "options": {
+    "A": "PPO",
+    "B": "EPO",
+    "C": "HMO",
+    "D": "Indemnity plan"
+   },
+   "correct": "C",
+   "explanation": "Health Maintenance Organizations (HMOs) require members to choose a PCP who serves as a gatekeeper for all medical services. Referrals from the PCP are generally required to see specialists. HMOs only cover in-network providers (except in emergencies), resulting in lower out-of-pocket costs but less flexibility. Members must live or work in the HMO's service area."
+  },
+  "Group Health Insurance": {
+   "question": "In a group health plan, the policyholder is:",
+   "options": {
+    "A": "The employer or other sponsor that holds the master policy",
+    "B": "Each employee, who holds an individual contract with the insurer",
+    "C": "The insurer's agent who sold the plan to the employer",
+    "D": "The plan administrator, who is personally liable for all claims"
+   },
+   "correct": "A",
+   "explanation": "The employer or other plan sponsor is the policyholder and holds the master contract. Covered employees are participants who receive certificates, not individual policyholders."
+  },
+  "Dental Insurance": {
+   "question": "Dental indemnity plans typically pay benefits as:",
+   "options": {
+    "A": "A fixed fee for every service, with no patient cost sharing",
+    "B": "A percentage of the dentist's charge after any deductible",
+    "C": "A capitation payment to a network dentist for each enrolled member",
+    "D": "The full charge, provided the dentist is a member of the plan's network"
+   },
+   "correct": "B",
+   "explanation": "An indemnity dental plan reimburses a percentage of the covered charge, usually after a deductible, up to the annual maximum. The member pays the remaining coinsurance and any amount above the plan's allowed charge."
+  },
+  "Senior Citizens & Special Needs": {
+   "question": "The 2026 Medicare Part B monthly premium is:",
+   "options": {
+    "A": "$148.50",
+    "B": "$170.10",
+    "C": "$202.90",
+    "D": "$226.00"
+   },
+   "correct": "C",
+   "explanation": "The 2026 Medicare Part B premium is $202.90 per month for most beneficiaries, with a $283 annual deductible. Part B covers physician services, outpatient hospital care, preventive services, durable medical equipment, and some home health care. Higher-income beneficiaries pay Income-Related Monthly Adjustment Amounts (IRMAA) — additional amounts above the standard premium."
+  },
+  "Federal Tax — Health Insurance": {
+   "question": "Health insurance premiums an employee pays through a cafeteria plan are:",
+   "options": {
+    "A": "Deductible on the employee's own tax return as a medical expense",
+    "B": "Taken from pre-tax pay, which reduces taxable wages",
+    "C": "Added to the employee's taxable income at year end",
+    "D": "Refundable in cash if the employee does not use the coverage"
+   },
+   "correct": "B",
+   "explanation": "A cafeteria plan lets employees pay their share of premiums with salary reduction before income and Social Security taxes. Because the premiums are pre-tax, the employee cannot also deduct them."
+  }
+ },
+ "VA-life": {
+  "Insurance Regulation": {
+   "question": "In Virginia, the grace period for life insurance premium payments is:",
+   "options": {
+    "A": "7 days",
+    "B": "10 days",
+    "C": "21 days",
+    "D": "31 days"
+   },
+   "correct": "D",
+   "explanation": "Virginia requires a minimum 31-day grace period for life insurance policies. During the grace period, the policy remains in force even if the premium has not been paid. If the insured dies during the grace period, the insurer pays the death benefit minus the overdue premium. After 31 days without payment, the policy lapses and the nonforfeiture options take effect."
+  },
+  "General Insurance": {
+   "question": "Which of the following BEST describes the law of large numbers as it applies to insurance?",
+   "options": {
+    "A": "The larger the group, the more accurately losses can be predicted",
+    "B": "Insurance companies must write a minimum number of policies to operate legally",
+    "C": "Insurers must maintain large cash reserves to pay all claims immediately",
+    "D": "The more policies sold, the higher the premium for each insured"
+   },
+   "correct": "A",
+   "explanation": "The law of large numbers states that as the number of similar exposure units increases, the more closely actual losses will match expected losses. This allows insurers to predict future losses with greater accuracy and set premiums appropriately. It does not relate to legal minimums, reserves, or premium levels directly."
+  },
+  "Life Insurance Basics": {
+   "question": "Which of the following is a non-medical source of underwriting information?",
+   "options": {
+    "A": "Attending physician's statement",
+    "B": "Medical Information Bureau (MIB) report",
+    "C": "Blood and urine test results",
+    "D": "EKG results"
+   },
+   "correct": "B",
+   "explanation": "The Medical Information Bureau (MIB) is a non-medical underwriting source — it is a cooperative database of coded medical information shared among member insurers. It helps detect fraud and omissions on applications. The attending physician's statement, blood/urine tests, and EKG are all medical sources of underwriting information. MIB does not make underwriting decisions; it only provides information to insurers."
+  },
+  "Life Insurance Policies": {
+   "question": "Which type of life insurance provides coverage for a specific period and pays a death benefit only if the insured dies during that period?",
+   "options": {
+    "A": "Whole life",
+    "B": "Universal life",
+    "C": "Term life",
+    "D": "Variable life"
+   },
+   "correct": "C",
+   "explanation": "Term life insurance provides pure death protection for a specific period (e.g., 10, 20, or 30 years). If the insured dies during the term, the beneficiary receives the death benefit. If the insured survives the term, the coverage expires with no cash value paid out. Term is the most affordable type of life insurance because it builds no cash value."
+  },
+  "Life Insurance Policy Provisions, Options and Riders": {
+   "question": "What is the default nonforfeiture option in Virginia if the policyowner does not make a selection?",
+   "options": {
+    "A": "Cash surrender value",
+    "B": "Reduced paid-up insurance",
+    "C": "Extended term insurance",
+    "D": "Automatic premium loan"
+   },
+   "correct": "C",
+   "explanation": "In Virginia, if a policyowner does not select a nonforfeiture option, the default is extended term insurance. This uses the policy's cash value to purchase term insurance for the full original face amount for as long a period as the cash value will support. Nonforfeiture options ensure that the policyowner receives value if premiums are stopped."
+  },
+  "Annuities": {
+   "question": "The primary purpose of an annuity is to:",
+   "options": {
+    "A": "Provide a large lump sum at death",
+    "B": "Protect against the risk of outliving one's income (longevity risk)",
+    "C": "Generate tax-free retirement income",
+    "D": "Replace term life insurance at retirement"
+   },
+   "correct": "B",
+   "explanation": "Annuities are designed to address longevity risk — the risk of outliving your money. During the accumulation phase, funds grow tax-deferred. During the annuitization (distribution) phase, the insurer makes periodic payments to the annuitant for a set period or for life. Unlike life insurance (which protects against dying too soon), annuities protect against living too long."
+  },
+  "Federal Tax Considerations for Life Insurance and Annuities": {
+   "question": "Early withdrawals from a traditional IRA before age 59½ are subject to:",
+   "options": {
+    "A": "A 10% IRS penalty plus ordinary income tax on the distribution",
+    "B": "A 20% mandatory withholding with no additional penalty",
+    "C": "Only ordinary income tax — no penalty applies to IRAs",
+    "D": "A 25% penalty if the IRA is less than 2 years old, 10% thereafter"
+   },
+   "correct": "A",
+   "explanation": "Traditional IRA withdrawals before age 59½ are subject to both ordinary income tax AND a 10% early withdrawal penalty. The 10% penalty applies to the taxable portion. Exceptions to the 10% penalty include: death, disability, substantially equal periodic payments (72(t)), first-time home purchase (up to $10,000 lifetime), qualified higher education expenses, health insurance premiums during unemployment, and unreimbursed medical expenses exceeding 7.5% of AGI."
+  },
+  "Qualified Plans": {
+   "question": "The 2026 IRA contribution limit for an individual UNDER age 50 is:",
+   "options": {
+    "A": "$6,000",
+    "B": "$6,500",
+    "C": "$7,000",
+    "D": "$7,500"
+   },
+   "correct": "D",
+   "explanation": "For 2026, the IRA contribution limit is $7,500 for individuals under age 50 and $8,600 for individuals age 50 and older (the catch-up contribution amount). These limits apply to both traditional and Roth IRAs combined. Contributions must be from earned income (wages, salaries, etc.) and cannot exceed the individual's earned income for the year."
+  }
+ },
+ "VA-health": {
+  "Insurance Regulation": {
+   "question": "In Virginia, the grace period for life insurance premium payments is:",
+   "options": {
+    "A": "7 days",
+    "B": "10 days",
+    "C": "21 days",
+    "D": "31 days"
+   },
+   "correct": "D",
+   "explanation": "Virginia requires a minimum 31-day grace period for life insurance policies. During the grace period, the policy remains in force even if the premium has not been paid. If the insured dies during the grace period, the insurer pays the death benefit minus the overdue premium. After 31 days without payment, the policy lapses and the nonforfeiture options take effect."
+  },
+  "General Insurance": {
+   "question": "Which of the following BEST describes the law of large numbers as it applies to insurance?",
+   "options": {
+    "A": "The larger the group, the more accurately losses can be predicted",
+    "B": "Insurance companies must write a minimum number of policies to operate legally",
+    "C": "Insurers must maintain large cash reserves to pay all claims immediately",
+    "D": "The more policies sold, the higher the premium for each insured"
+   },
+   "correct": "A",
+   "explanation": "The law of large numbers states that as the number of similar exposure units increases, the more closely actual losses will match expected losses. This allows insurers to predict future losses with greater accuracy and set premiums appropriately. It does not relate to legal minimums, reserves, or premium levels directly."
+  },
+  "Health Insurance Basics": {
+   "question": "Under the ACA, young adults can remain on a parent's health insurance plan until age:",
+   "options": {
+    "A": "21",
+    "B": "23",
+    "C": "25",
+    "D": "26"
+   },
+   "correct": "D",
+   "explanation": "The Affordable Care Act (ACA) requires health insurance plans that provide dependent coverage to allow young adults to remain on their parent's plan until age 26, regardless of marital status, financial dependency, student status, or whether they have access to coverage through their own employer. This applies to both individual and group plans. Virginia uses Healthcare.gov (the federal marketplace) — it does not have a state-run exchange."
+  },
+  "Individual Health Insurance Policy General Provisions": {
+   "question": "Under the mandatory notice of claim provision, an insured must notify the insurer of a claim within how many days of a loss?",
+   "options": {
+    "A": "10 days",
+    "B": "20 days",
+    "C": "30 days",
+    "D": "90 days"
+   },
+   "correct": "B",
+   "explanation": "Virginia's mandatory health insurance provisions require the insured to notify the insurer of a claim within 20 days of the loss (or as soon as reasonably possible). After receiving notice, the insurer must provide claim forms within 15 days. The insured then has 90 days to submit proof of loss. These timeframes are designed to protect both the insured and insurer during the claims process."
+  },
+  "Disability Income and Related Insurance": {
+   "question": "Which disability definition is MOST favorable to the insured?",
+   "options": {
+    "A": "Any occupation",
+    "B": "Own occupation",
+    "C": "Gainful occupation",
+    "D": "Modified own occupation"
+   },
+   "correct": "B",
+   "explanation": "Own-occupation disability is the most liberal (favorable) definition for the insured. It pays benefits if the insured cannot perform the duties of THEIR specific occupation — even if they could work in another field. For example, a surgeon who loses hand function could collect benefits while working as a teacher. Any-occupation is the strictest — benefits only pay if the insured cannot work in ANY occupation for which they are reasonably suited."
+  },
+  "Medical Plans": {
+   "question": "Which managed care plan requires members to select a primary care physician (PCP) who coordinates all care?",
+   "options": {
+    "A": "PPO",
+    "B": "EPO",
+    "C": "HMO",
+    "D": "Indemnity plan"
+   },
+   "correct": "C",
+   "explanation": "Health Maintenance Organizations (HMOs) require members to choose a PCP who serves as a gatekeeper for all medical services. Referrals from the PCP are generally required to see specialists. HMOs only cover in-network providers (except in emergencies), resulting in lower out-of-pocket costs but less flexibility. Members must live or work in the HMO's service area."
+  },
+  "Group Health Insurance": {
+   "question": "In a group health plan, the policyholder is:",
+   "options": {
+    "A": "The employer or other sponsor that holds the master policy",
+    "B": "Each employee, who holds an individual contract with the insurer",
+    "C": "The insurer's agent who sold the plan to the employer",
+    "D": "The plan administrator, who is personally liable for all claims"
+   },
+   "correct": "A",
+   "explanation": "The employer or other plan sponsor is the policyholder and holds the master contract. Covered employees are participants who receive certificates, not individual policyholders."
+  },
+  "Dental Insurance": {
+   "question": "Dental indemnity plans typically pay benefits as:",
+   "options": {
+    "A": "A fixed fee for every service, with no patient cost sharing",
+    "B": "A percentage of the dentist's charge after any deductible",
+    "C": "A capitation payment to a network dentist for each enrolled member",
+    "D": "The full charge, provided the dentist is a member of the plan's network"
+   },
+   "correct": "B",
+   "explanation": "An indemnity dental plan reimburses a percentage of the covered charge, usually after a deductible, up to the annual maximum. The member pays the remaining coinsurance and any amount above the plan's allowed charge."
+  },
+  "Insurance for Senior Citizens and Special Needs Individuals": {
+   "question": "The 2026 Medicare Part B monthly premium is:",
+   "options": {
+    "A": "$148.50",
+    "B": "$170.10",
+    "C": "$202.90",
+    "D": "$226.00"
+   },
+   "correct": "C",
+   "explanation": "The 2026 Medicare Part B premium is $202.90 per month for most beneficiaries, with a $283 annual deductible. Part B covers physician services, outpatient hospital care, preventive services, durable medical equipment, and some home health care. Higher-income beneficiaries pay Income-Related Monthly Adjustment Amounts (IRMAA) — additional amounts above the standard premium."
+  },
+  "Federal Tax Considerations for Health Insurance": {
+   "question": "Health insurance premiums an employee pays through a cafeteria plan are:",
+   "options": {
+    "A": "Deductible on the employee's own tax return as a medical expense",
+    "B": "Taken from pre-tax pay, which reduces taxable wages",
+    "C": "Added to the employee's taxable income at year end",
+    "D": "Refundable in cash if the employee does not use the coverage"
+   },
+   "correct": "B",
+   "explanation": "A cafeteria plan lets employees pay their share of premiums with salary reduction before income and Social Security taxes. Because the premiums are pre-tax, the employee cannot also deduct them."
+  }
+ },
+ "GA-combo": {
+  "Life: types of policies": {
+   "question": "Which type of life insurance provides a guaranteed death benefit as long as premiums are paid, with no cash value accumulation?",
+   "options": {
+    "A": "Whole life insurance",
+    "B": "Universal life insurance",
+    "C": "Term life insurance",
+    "D": "Variable life insurance"
+   },
+   "correct": "C",
+   "explanation": "Term life insurance provides pure death protection for a specified period (term). If the insured dies during the term, the face amount is paid. If the insured outlives the term, no benefit is paid and no cash value has accumulated. Term is the least expensive form of life insurance for a given face amount."
+  },
+  "Life: riders, provisions, options, and exclusions": {
+   "question": "The 'grace period' provision in a life insurance policy ensures:",
+   "options": {
+    "A": "A 10-day free-look right after delivery",
+    "B": "Coverage continues for 31 days after a missed premium due date, giving time to pay",
+    "C": "Automatic premium payment from cash value",
+    "D": "The policy cannot lapse in the first 2 years"
+   },
+   "correct": "B",
+   "explanation": "The standard grace period for life insurance is 31 days. If the insured dies during the grace period (before the overdue premium is paid), the insurer pays the death benefit minus the overdue premium. After the grace period, the policy lapses (unless nonforfeiture options apply)."
+  },
+  "Life: application, underwriting, and delivery": {
+   "question": "Insurance is best defined as a mechanism that:",
+   "options": {
+    "A": "Eliminates all financial risk from the insured",
+    "B": "Transfers financial risk from an individual to a group through pooling",
+    "C": "Guarantees no loss will ever occur",
+    "D": "Invests premiums to generate returns for policyholders"
+   },
+   "correct": "B",
+   "explanation": "Insurance works by pooling the financial risks of many individuals. Premiums from all members fund losses incurred by the few. Risk is not eliminated — it is transferred from the individual to the insurer (and spread across all policyholders)."
+  },
+  "Life: retirement and other insurance concepts": {
+   "question": "Which of the following is a key characteristic of group life insurance?",
+   "options": {
+    "A": "Each group member is individually underwritten",
+    "B": "The group is underwritten as a whole — individual members generally require no evidence of insurability during open enrollment",
+    "C": "Each member owns their individual certificate",
+    "D": "Group policies are always issued for a minimum of 50 lives"
+   },
+   "correct": "B",
+   "explanation": "Group life insurance uses group underwriting: the employer/plan sponsor is the policyholder; individual employees receive certificates of participation. The group's characteristics (size, turnover, industry) determine rates. Individual medical underwriting is generally not required during open enrollment."
+  },
+  "Accident and sickness: types of policies": {
+   "question": "For an individual disability income policy, an 'own-occupation' definition of disability means the insured is disabled if they cannot:",
+   "options": {
+    "A": "Perform any job in the national economy",
+    "B": "Perform the material duties of their own specific occupation",
+    "C": "Earn more than 80% of their pre-disability income",
+    "D": "Work at all, even part-time"
+   },
+   "correct": "B",
+   "explanation": "Own-occupation disability policies pay benefits if the insured cannot perform the material duties of their own specific occupation, even if they are able to work in another field. This is the most favorable and expensive definition of disability for the insured."
+  },
+  "Accident and sickness: provisions, clauses, and riders": {
+   "question": "A health plan has a $1,500 individual deductible. After meeting the deductible, the plan pays 80% and the member pays 20% until the $6,000 out-of-pocket maximum is reached. If a member incurs $10,000 in covered claims, how much does the member pay?",
+   "options": {
+    "A": "$1,500",
+    "B": "$2,700",
+    "C": "$3,200",
+    "D": "$6,000"
+   },
+   "correct": "C",
+   "explanation": "The member pays the $1,500 deductible first. Coinsurance applies to the remaining $8,500. Twenty percent of $8,500 is $1,700. $1,500 plus $1,700 is $3,200. That total is under the $6,000 out-of-pocket maximum, so the member pays $3,200, not $3,000 and not the full $6,000 cap."
+  },
+  "Social insurance": {
+   "question": "OASDI, the primary Social Security program, stands for:",
+   "options": {
+    "A": "Old-Age, Survivors, and Disability Insurance",
+    "B": "Occupational Accident and Safety Disability Income",
+    "C": "Optional Annuity and Supplemental Disability Insurance",
+    "D": "Old-Age and Seniority Disability Income"
+   },
+   "correct": "A",
+   "explanation": "OASDI stands for Old-Age, Survivors, and Disability Insurance — the formal name for the Social Security program. It provides retirement, survivor, and disability benefits funded through payroll taxes (FICA)."
+  },
+  "Accident and sickness: other insurance concepts": {
+   "question": "Employer-paid premiums for an employee's group HEALTH insurance are:",
+   "options": {
+    "A": "Taxable income to the employee",
+    "B": "Tax-free to the employee AND deductible by the employer as a business expense (IRC §106 and §162)",
+    "C": "Subject to FICA but not federal income tax",
+    "D": "Deductible to the employee on Schedule A only"
+   },
+   "correct": "B",
+   "explanation": "Employer-paid group health premiums are excluded from employee gross income under §106 AND deductible by the employer under §162. This is the cornerstone tax preference that makes employer-sponsored health benefits so much more valuable than individually purchased coverage."
+  },
+  "Accident and sickness: field underwriting": {
+   "question": "Which renewability provision provides the insured the greatest protection against policy cancellation?",
+   "options": {
+    "A": "Optionally renewable",
+    "B": "Guaranteed renewable",
+    "C": "Non-cancelable",
+    "D": "Conditionally renewable"
+   },
+   "correct": "C",
+   "explanation": "A non-cancelable policy cannot be canceled AND premiums cannot be increased by the insurer, as long as premiums are paid. Guaranteed renewable means the policy cannot be canceled but premiums can be increased on a class basis. Non-cancelable is the strongest protection."
+  },
+  "Georgia laws common to life and accident and sickness": {
+   "question": "Under the 2025 Code of Georgia, which insurer is a domestic insurer?",
+   "options": {
+    "A": "An insurer formed under the laws of another U.S. state",
+    "B": "An insurer formed under the laws of Georgia",
+    "C": "An insurer formed under the laws of a country other than the United States",
+    "D": "Any insurer holding a certificate of authority, wherever it was formed"
+   },
+   "correct": "B",
+   "explanation": "O.C.G.A. § 33-3-1(4) (2025 Code of Georgia, Justia compilation) defines a domestic insurer as an insurer formed under the laws of Georgia. A foreign insurer is formed under the laws of another state or government of the United States (§ 33-3-1(5)). An alien insurer is formed under the laws of a country other than the United States (§ 33-3-1(2)). Formation, not the license alone, is what these three labels use."
+  },
+  "Georgia rules for life insurance only": {
+   "question": "Georgia Rule 120-2-24 states that its purpose is to:",
+   "options": {
+    "A": "Set Medicare supplement open-enrollment dates",
+    "B": "Protect life insurance policyholders by setting minimum standards for replacement or proposed replacement of existing life insurance",
+    "C": "Require a separate bank account for every insurer",
+    "D": "Ban all replacements of life insurance"
+   },
+   "correct": "B",
+   "explanation": "Rule 120-2-24-.02, on the Georgia Secretary of State rules site, says the regulation protects the interests of life insurance policyholders by establishing minimum standards of conduct for the replacement or proposed replacement of existing life insurance. It does not ban replacement. Premium bank accounts are § 33-23-35. Medicare supplement rules are a different chapter."
+  },
+  "Georgia rules for accident and sickness only": {
+   "question": "O.C.G.A. § 33-43-1(6) defines a Medicare supplement policy as a policy that is:",
+   "options": {
+    "A": "Any major-medical plan sold to a person under 65",
+    "B": "Advertised, marketed, or designed primarily as a supplement to Medicare reimbursements for hospital, medical, or surgical expenses of persons eligible for Medicare, other than the federal contract and demonstration-project policies the subsection excludes",
+    "C": "Workers' compensation coverage",
+    "D": "A long-term care policy advertised only as nursing-home insurance"
+   },
+   "correct": "B",
+   "explanation": "O.C.G.A. § 33-43-1(6) (2025 Code, Justia) defines a Medicare supplement policy as a group or individual accident-and-sickness policy, or a subscriber contract of a hospital or medical service association or HMO, other than a policy issued under a contract under Section 1876 of the Social Security Act or a specified demonstration project, which is advertised, marketed, or designed primarily as a supplement to reimbursements under Medicare for the hospital, medical, or surgical expenses of persons eligible for Medicare. Long-term care is a different chapter."
+  }
+ },
+ "GA-life": {
+  "Types of policies": {
+   "question": "Which type of life insurance provides a guaranteed death benefit as long as premiums are paid, with no cash value accumulation?",
+   "options": {
+    "A": "Whole life insurance",
+    "B": "Universal life insurance",
+    "C": "Term life insurance",
+    "D": "Variable life insurance"
+   },
+   "correct": "C",
+   "explanation": "Term life insurance provides pure death protection for a specified period (term). If the insured dies during the term, the face amount is paid. If the insured outlives the term, no benefit is paid and no cash value has accumulated. Term is the least expensive form of life insurance for a given face amount."
+  },
+  "Policy riders, provisions, options, and exclusions": {
+   "question": "The 'grace period' provision in a life insurance policy ensures:",
+   "options": {
+    "A": "A 10-day free-look right after delivery",
+    "B": "Coverage continues for 31 days after a missed premium due date, giving time to pay",
+    "C": "Automatic premium payment from cash value",
+    "D": "The policy cannot lapse in the first 2 years"
+   },
+   "correct": "B",
+   "explanation": "The standard grace period for life insurance is 31 days. If the insured dies during the grace period (before the overdue premium is paid), the insurer pays the death benefit minus the overdue premium. After the grace period, the policy lapses (unless nonforfeiture options apply)."
+  },
+  "Application, underwriting, and delivering the policy": {
+   "question": "Insurance is best defined as a mechanism that:",
+   "options": {
+    "A": "Eliminates all financial risk from the insured",
+    "B": "Transfers financial risk from an individual to a group through pooling",
+    "C": "Guarantees no loss will ever occur",
+    "D": "Invests premiums to generate returns for policyholders"
+   },
+   "correct": "B",
+   "explanation": "Insurance works by pooling the financial risks of many individuals. Premiums from all members fund losses incurred by the few. Risk is not eliminated — it is transferred from the individual to the insurer (and spread across all policyholders)."
+  },
+  "Retirement and other insurance concepts": {
+   "question": "Which of the following is a key characteristic of group life insurance?",
+   "options": {
+    "A": "Each group member is individually underwritten",
+    "B": "The group is underwritten as a whole — individual members generally require no evidence of insurability during open enrollment",
+    "C": "Each member owns their individual certificate",
+    "D": "Group policies are always issued for a minimum of 50 lives"
+   },
+   "correct": "B",
+   "explanation": "Group life insurance uses group underwriting: the employer/plan sponsor is the policyholder; individual employees receive certificates of participation. The group's characteristics (size, turnover, industry) determine rates. Individual medical underwriting is generally not required during open enrollment."
+  },
+  "Georgia laws common to life and accident and sickness": {
+   "question": "Under the 2025 Code of Georgia, which insurer is a domestic insurer?",
+   "options": {
+    "A": "An insurer formed under the laws of another U.S. state",
+    "B": "An insurer formed under the laws of Georgia",
+    "C": "An insurer formed under the laws of a country other than the United States",
+    "D": "Any insurer holding a certificate of authority, wherever it was formed"
+   },
+   "correct": "B",
+   "explanation": "O.C.G.A. § 33-3-1(4) (2025 Code of Georgia, Justia compilation) defines a domestic insurer as an insurer formed under the laws of Georgia. A foreign insurer is formed under the laws of another state or government of the United States (§ 33-3-1(5)). An alien insurer is formed under the laws of a country other than the United States (§ 33-3-1(2)). Formation, not the license alone, is what these three labels use."
+  },
+  "Georgia rules for life insurance only": {
+   "question": "Georgia Rule 120-2-24 states that its purpose is to:",
+   "options": {
+    "A": "Set Medicare supplement open-enrollment dates",
+    "B": "Protect life insurance policyholders by setting minimum standards for replacement or proposed replacement of existing life insurance",
+    "C": "Require a separate bank account for every insurer",
+    "D": "Ban all replacements of life insurance"
+   },
+   "correct": "B",
+   "explanation": "Rule 120-2-24-.02, on the Georgia Secretary of State rules site, says the regulation protects the interests of life insurance policyholders by establishing minimum standards of conduct for the replacement or proposed replacement of existing life insurance. It does not ban replacement. Premium bank accounts are § 33-23-35. Medicare supplement rules are a different chapter."
+  }
+ },
+ "GA-health": {
+  "Types of policies": {
+   "question": "For an individual disability income policy, an 'own-occupation' definition of disability means the insured is disabled if they cannot:",
+   "options": {
+    "A": "Perform any job in the national economy",
+    "B": "Perform the material duties of their own specific occupation",
+    "C": "Earn more than 80% of their pre-disability income",
+    "D": "Work at all, even part-time"
+   },
+   "correct": "B",
+   "explanation": "Own-occupation disability policies pay benefits if the insured cannot perform the material duties of their own specific occupation, even if they are able to work in another field. This is the most favorable and expensive definition of disability for the insured."
+  },
+  "Policy provisions, clauses, and riders": {
+   "question": "A health plan has a $1,500 individual deductible. After meeting the deductible, the plan pays 80% and the member pays 20% until the $6,000 out-of-pocket maximum is reached. If a member incurs $10,000 in covered claims, how much does the member pay?",
+   "options": {
+    "A": "$1,500",
+    "B": "$2,700",
+    "C": "$3,200",
+    "D": "$6,000"
+   },
+   "correct": "C",
+   "explanation": "The member pays the $1,500 deductible first. Coinsurance applies to the remaining $8,500. Twenty percent of $8,500 is $1,700. $1,500 plus $1,700 is $3,200. That total is under the $6,000 out-of-pocket maximum, so the member pays $3,200, not $3,000 and not the full $6,000 cap."
+  },
+  "Social insurance": {
+   "question": "OASDI, the primary Social Security program, stands for:",
+   "options": {
+    "A": "Old-Age, Survivors, and Disability Insurance",
+    "B": "Occupational Accident and Safety Disability Income",
+    "C": "Optional Annuity and Supplemental Disability Insurance",
+    "D": "Old-Age and Seniority Disability Income"
+   },
+   "correct": "A",
+   "explanation": "OASDI stands for Old-Age, Survivors, and Disability Insurance — the formal name for the Social Security program. It provides retirement, survivor, and disability benefits funded through payroll taxes (FICA)."
+  },
+  "Other insurance concepts": {
+   "question": "Employer-paid premiums for an employee's group HEALTH insurance are:",
+   "options": {
+    "A": "Taxable income to the employee",
+    "B": "Tax-free to the employee AND deductible by the employer as a business expense (IRC §106 and §162)",
+    "C": "Subject to FICA but not federal income tax",
+    "D": "Deductible to the employee on Schedule A only"
+   },
+   "correct": "B",
+   "explanation": "Employer-paid group health premiums are excluded from employee gross income under §106 AND deductible by the employer under §162. This is the cornerstone tax preference that makes employer-sponsored health benefits so much more valuable than individually purchased coverage."
+  },
+  "Field underwriting procedures": {
+   "question": "Insurance is best defined as a mechanism that:",
+   "options": {
+    "A": "Eliminates all financial risk from the insured",
+    "B": "Transfers financial risk from an individual to a group through pooling",
+    "C": "Guarantees no loss will ever occur",
+    "D": "Invests premiums to generate returns for policyholders"
+   },
+   "correct": "B",
+   "explanation": "Insurance works by pooling the financial risks of many individuals. Premiums from all members fund losses incurred by the few. Risk is not eliminated — it is transferred from the individual to the insurer (and spread across all policyholders)."
+  },
+  "Georgia laws common to life and accident and sickness": {
+   "question": "Under the 2025 Code of Georgia, which insurer is a domestic insurer?",
+   "options": {
+    "A": "An insurer formed under the laws of another U.S. state",
+    "B": "An insurer formed under the laws of Georgia",
+    "C": "An insurer formed under the laws of a country other than the United States",
+    "D": "Any insurer holding a certificate of authority, wherever it was formed"
+   },
+   "correct": "B",
+   "explanation": "O.C.G.A. § 33-3-1(4) (2025 Code of Georgia, Justia compilation) defines a domestic insurer as an insurer formed under the laws of Georgia. A foreign insurer is formed under the laws of another state or government of the United States (§ 33-3-1(5)). An alien insurer is formed under the laws of a country other than the United States (§ 33-3-1(2)). Formation, not the license alone, is what these three labels use."
+  },
+  "Georgia rules for accident and sickness only": {
+   "question": "O.C.G.A. § 33-43-1(6) defines a Medicare supplement policy as a policy that is:",
+   "options": {
+    "A": "Any major-medical plan sold to a person under 65",
+    "B": "Advertised, marketed, or designed primarily as a supplement to Medicare reimbursements for hospital, medical, or surgical expenses of persons eligible for Medicare, other than the federal contract and demonstration-project policies the subsection excludes",
+    "C": "Workers' compensation coverage",
+    "D": "A long-term care policy advertised only as nursing-home insurance"
+   },
+   "correct": "B",
+   "explanation": "O.C.G.A. § 33-43-1(6) (2025 Code, Justia) defines a Medicare supplement policy as a group or individual accident-and-sickness policy, or a subscriber contract of a hospital or medical service association or HMO, other than a policy issued under a contract under Section 1876 of the Social Security Act or a specified demonstration project, which is advertised, marketed, or designed primarily as a supplement to reimbursements under Medicare for the hospital, medical, or surgical expenses of persons eligible for Medicare. Long-term care is a different chapter."
+  }
+ }
+}</script>
+<script id="coach-core">
+(() => {
+  'use strict';
+  const MAX_PARTICIPANTS = 30;
+  const MAX_COUNT = 100000;
+  const VALID_TRACKS = ['combo', 'life', 'health'];
+  const STATE_HEADERS = Object.freeze({
+    'Maryland Life & Health (MD Exam Prep)': 'MD',
+    'Virginia Life & Health (VA Exam Prep)': 'VA',
+    'Georgia Life, Accident & Sickness practice (GA Exam Prep)': 'GA'
+  });
+
+  function parseReport(text, track, drills) {
+    if (!VALID_TRACKS.includes(track)) throw new Error('Choose the exact track shown on the exam page.');
+    if (typeof text !== 'string' || text.length > 24000) throw new Error('Paste a copied progress report under 24,000 characters.');
+    const lines = text.trim().split(/\r?\n/);
+    if (lines[0] !== 'EXAM PREP - PROGRESS REPORT' || !Object.hasOwn(STATE_HEADERS, lines[1])) {
+      throw new Error('Paste a report copied from MD, VA or GA Exam Prep.');
+    }
+    const state = STATE_HEADERS[lines[1]];
+    const key = state + '-' + track;
+    const i = lines.indexOf('BY OFFICIAL EXAM DOMAIN (KNOWN ANSWERS)');
+    if (i < 0) throw new Error('The report is missing its known-answer domain section.');
+    const domains = new Map();
+    for (let n = i + 1; n < lines.length && lines[n].trim(); n++) {
+      if (/^\s+Nothing practiced yet\s*$/.test(lines[n])) continue;
+      const m = lines[n].match(/^\s+\[(?:OK|!!|XX)\]\s+(\d{1,3})%\s+(.{1,120}?)\s+\((\d{1,6})\/(\d{1,6})\)\s*$/);
+      if (!m) throw new Error('A domain row is malformed. Copy the unedited report again.');
+      const [, pct, domain, right, attempted] = m;
+      const correct = Number(right), total = Number(attempted);
+      const knownDomain = Object.hasOwn(drills[key] || {}, domain);
+      if (!knownDomain) throw new Error('A report domain does not match the selected exam track. Check the track and copy a fresh report.');
+      if (total < 1 || total > MAX_COUNT || correct > total || Number(pct) !== Math.round(100 * correct / total) || domains.has(domain)) {
+        throw new Error('The report contains inconsistent domain totals.');
+      }
+      domains.set(domain, { correct, total });
+    }
+    if (!domains.size) throw new Error('This report does not contain any practiced domains yet.');
+    return { key, domains };
+  }
+
+  function groupFocus(members) {
+    const grouped = new Map();
+    for (const member of members) {
+      for (const [domain, {correct, total}] of member.domains) {
+        if (total < 5) continue;
+        if (!grouped.has(domain)) grouped.set(domain, {domain, people: 0, total: 0, rate: 0});
+        const row = grouped.get(domain);
+        row.people++;
+        row.total += total;
+        row.rate += correct / total;
+      }
+    }
+    return [...grouped.values()]
+      .filter(row => row.people >= 2)
+      .map(row => ({...row, rate: row.rate / row.people}))
+      .sort((a,b) => a.rate - b.rate || b.people - a.people || b.total - a.total || a.domain.localeCompare(b.domain))[0] || null;
+  }
+
+  if (typeof document === 'undefined') {
+    globalThis.COACH_HUDDLE_TEST = { parseReport, groupFocus };
+    return;
+  }
+  const $ = (id) => document.getElementById(id);
+  const drills = JSON.parse($('coach-drills').textContent);
+  const learners = new Map();
+  const LABELS = {MD: 'Maryland', VA: 'Virginia', GA: 'Georgia', combo: 'Combined', life: 'Life only', health: 'Health only'};
+  const option = (key) => {
+    const [state, track] = key.split('-');
+    const el = document.createElement('option');
+    el.value = key;
+    el.textContent = LABELS[state] + ' · ' + LABELS[track];
+    return el;
+  };
+  $('cohort').append(...Object.keys(drills).map(option));
+  let currentFocus = null, activeDrill = null, started = 0, interval = null;
+
+  function status(message, error = false) {
+    $('import-status').textContent = message;
+    $('import-status').classList.toggle('error', error);
+  }
+
+  function renderTeam() {
+    const members = [...learners.entries()].filter(([, member]) => member.key === $('cohort').value);
+    $('people-summary').textContent = members.length + ' opted-in ' + (members.length === 1 ? 'learner' : 'learners') + ' in this cohort.';
+    $('people').replaceChildren(...members.map(([key, member]) => {
+      const li = document.createElement('li'), info = document.createElement('span'), count = document.createElement('small');
+      info.textContent = member.alias;
+      count.textContent = member.domains.size + ' domain(s) shared';
+      info.append(count);
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'secondary';
+      remove.textContent = 'Remove';
+      remove.setAttribute('aria-label', 'Remove report for ' + member.alias);
+      remove.onclick = () => { learners.delete(key); endDrill(); renderTeam(); $('cohort').focus(); status('Shared report removed.'); };
+      li.append(info, remove);
+      return li;
+    }));
+    currentFocus = groupFocus(members.map(([, member]) => member));
+    $('clear').disabled = learners.size === 0;
+    $('focus').textContent = currentFocus
+      ? 'Focus domain: ' + currentFocus.domain + '. ' + Math.round(currentFocus.rate * 100) + '% average known-answer accuracy from ' + currentFocus.people + ' learners and ' + currentFocus.total + ' known answers.'
+      : 'Not enough shared evidence yet. Add reports from two learners with enough practice in the same domain.';
+    $('drill-topic').textContent = currentFocus
+      ? 'The drill uses one study-bank question from ' + currentFocus.domain + '.'
+      : 'A drill becomes available when this cohort has a focus domain.';
+    $('start').disabled = !currentFocus || !!activeDrill;
+  }
+
+  function endDrill() {
+    if (interval !== null) clearInterval(interval);
+    interval = null; activeDrill = null; started = 0;
+    $('exercise').hidden = $('reset').hidden = $('answer').hidden = true;
+    $('reason').value = '';
+    $('reveal').disabled = true;
+    $('question').textContent = $('explanation').textContent = $('correct').textContent = '';
+    $('options').replaceChildren();
+  }
+
+  function tick() {
+    const elapsed = Math.floor((Date.now() - started) / 1000), left = Math.max(0, 900 - elapsed);
+    $('clock').textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
+    const stage = left === 0 ? 'Time is up. Agree on each learner’s review target.' : elapsed < 180 ? 'Choose quietly.' : elapsed < 600 ? 'Share your reasoning.' : 'Compare and teach it back.';
+    if ($('stage').textContent !== stage) $('stage').textContent = stage;
+    if (left === 0) { clearInterval(interval); interval = null; }
+  }
+
+  $('import-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    try {
+      const alias = $('alias').value.trim().replace(/\s+/g, ' ');
+      if (!/^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,29}$/u.test(alias)) throw new Error('Use a short alias with letters or numbers. Avoid entering an email or real name.');
+      if (!$('consent').checked) throw new Error('Confirm the learner chose to share their report.');
+      const data = parseReport($('report').value, $('track').value, drills);
+      const id = data.key + ':' + alias.toLowerCase();
+      const exists = learners.has(id);
+      if (!exists && learners.size >= MAX_PARTICIPANTS) throw new Error('This tab already has 30 reports. Remove one to add another.');
+      if (exists && !window.confirm('Replace the earlier report for ' + alias + ' in this cohort?')) return;
+      learners.set(id, {...data, alias});
+      $('cohort').value = data.key;
+      $('import-form').reset();
+      endDrill();
+      renderTeam();
+      status((exists ? 'Replaced report for ' : 'Added report for ') + alias + '.');
+      $('alias').focus();
+    } catch (error) { status(error.message, true); }
+  });
+  $('cohort').addEventListener('change', () => { endDrill(); renderTeam(); });
+  $('clear').onclick = () => {
+    learners.clear(); $('import-form').reset(); endDrill(); renderTeam();
+    $('alias').focus(); status('Cleared all reports and drill responses from this tab.');
+  };
+  $('start').onclick = () => {
+    if (!currentFocus || activeDrill) return;
+    activeDrill = drills[$('cohort').value][currentFocus.domain];
+    $('question').textContent = activeDrill.question;
+    $('options').replaceChildren(...Object.values(activeDrill.options).map(value => {
+      const li = document.createElement('li'); li.textContent = value; return li;
+    }));
+    $('exercise').hidden = $('reset').hidden = false;
+    started = Date.now();
+    tick();
+    interval = setInterval(tick, 1000);
+    renderTeam();
+    $('question').focus();
+  };
+  $('reset').onclick = () => { endDrill(); renderTeam(); $('start').focus(); };
+  $('reason').addEventListener('input', () => { $('reveal').disabled = $('reason').value.trim().length < 10 || !$('answer').hidden; });
+  $('reveal').onclick = () => {
+    if (!activeDrill || $('reason').value.trim().length < 10) return;
+    $('correct').textContent = activeDrill.correct + '. ' + activeDrill.options[activeDrill.correct];
+    $('explanation').textContent = activeDrill.explanation;
+    $('answer').hidden = false;
+    $('reveal').disabled = true;
+    $('correct').focus();
+  };
+
+  renderTeam();
+})();
+</script>
+</body>
+</html>

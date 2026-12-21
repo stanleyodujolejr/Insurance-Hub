@@ -347,7 +347,10 @@ body.coach-open .c-fab-x{opacity:1;transform:rotate(0)}
 [data-theme="dark"] .today-go.ghost{color:#dfe4ec;border-color:#39414f}
 .today-done{font-size:13.5px;font-weight:700;color:var(--sc-good);margin:9px 0 10px}
 .today-mock{font-size:12.5px;line-height:1.55;background:rgba(163,45,45,.10);color:var(--sc-bad);border-radius:8px;padding:8px 10px;margin:0 0 10px}
-.today-wk{font-size:11.5px;color:#8d97a8;margin-top:9px;text-align:center}
+.today-wk{font-size:12px;color:inherit;margin-top:9px;text-align:center}
+.today-booking{font:inherit;font-weight:700;color:inherit;background:none;border:0;text-decoration:underline;cursor:pointer;min-height:40px}
+.booking-mocks{margin:8px 0;padding-left:20px;font-size:13px}
+#booking-title{scroll-margin-top:16px}
 .topic-btn.trk-hide{display:none}
 
 /* ---------- Exam result ---------- */
@@ -4345,6 +4348,7 @@ function switchTab(tab){
   document.getElementById('nav-review').classList.toggle('active',tab==='review');
   var nf=document.getElementById('nav-final');if(nf)nf.classList.toggle('active',tab==='final');
   if(tab==='review')renderReview();
+  if(tab==='practice')try{todayPaint();}catch(e){}
 }
 
 // =============== FINAL EXAM MODE ===============
@@ -4389,13 +4393,14 @@ function examShape(len){
   return {scored:scored,unscored:unscored,minutes:minutes,fullScored:scoredFull};
 }
 function pickFinalExamQuestions(scoredCount,unscoredCount){
-  var quotas=allocateCounts(scoredCount);
+  var quotas=allocateCounts(scoredCount), prior=mockExposure();
   var used={};
   var scored=[];
   OUTLINE_WEIGHTS.forEach(function(d){
     var n=quotas[d.key]||0;
     if(!n)return;
     var pool=shuffle(BANK.filter(function(q){return d.topics.indexOf(q.topic)>=0;}));
+    pool=pool.filter(function(q){return !prior.has(qid(q));}).concat(pool.filter(function(q){return prior.has(qid(q));}));
     var got=0;
     for(var i=0;i<pool.length&&got<n;i++){
       var id=qid(pool[i]);
@@ -4419,6 +4424,8 @@ function pickFinalExamQuestions(scoredCount,unscoredCount){
 function startFinalExam(length){
   var shape=examShape(length);
   finalState.shape=shape;
+  finalState.track=trackId();
+  finalState.prior=mockExposure();
   finalState.scoredCount=shape.scored;
   finalState.length=shape.scored+shape.unscored;
   finalState.duration=shape.minutes;
@@ -4584,9 +4591,13 @@ function submitFinalExam(force){
   if(finalState.timerId){clearInterval(finalState.timerId);finalState.timerId=null;}
   var gate=document.getElementById('final-gate'); if(gate){gate.style.display='none';gate.innerHTML='';}
   var domainScore={}; var scoredCorrect=0, scoredTotal=0, unscoredN=0;
+  var mockIds=[], fresh=0, freshCorrect=0;
   finalState.questions.forEach(function(q,i){
+    var id=qid(q);
+    mockIds.push(id);
     if(q._unscored){ unscoredN++; return; }
     var picked=finalState.answers[i], isC=picked===q.correct;
+    if(finalState.prior&&!finalState.prior.has(id)){fresh++;if(isC)freshCorrect++;}
     try{ if(picked&&!isC) srsRecord(q,isC); }catch(e){}
     scoredTotal++; if(isC) scoredCorrect++;
     var dk=q._dk||'?';
@@ -4595,7 +4606,7 @@ function submitFinalExam(force){
   });
   var pct=scoredTotal?Math.round(scoredCorrect/scoredTotal*100):0;
   var passed=finalPassed(scoredCorrect,scoredTotal);
-  try{if(!state.examHistory)state.examHistory=[];state.examHistory.push({ts:Date.now(),pct:pct,correct:scoredCorrect,total:scoredTotal,unscored:unscoredN});state.examHistory=state.examHistory.slice(-20);save();}catch(e){}
+  try{if(!state.examHistory)state.examHistory=[];state.examHistory.push({ts:Date.now(),pct:pct,correct:scoredCorrect,total:scoredTotal,unscored:unscoredN,track:finalState.track,full:!!(finalState.shape&&finalState.shape.scored===finalState.shape.fullScored&&scoredTotal===finalState.shape.scored),fresh:fresh,freshCorrect:freshCorrect,ids:mockIds,domains:domainScore});state.examHistory=state.examHistory.slice(-20);save();}catch(e){}
   var shape=finalState.shape||{};
   var kind=shape.fullScored&&shape.scored<shape.fullScored?'Half-length practice':'Real-exam length';
   let html='<div style="background:#fff;border-radius:12px;padding:20px;margin-bottom:14px;text-align:center">'
@@ -4789,10 +4800,10 @@ function revealConf(k){
   if(c&&typeof c.scrollIntoView==='function'){try{c.scrollIntoView({block:'center',behavior:motionPref()});}catch(e){}}
   if(c&&c.focus)try{c.focus({preventScroll:true});}catch(e){}
 }
-function renderQs(qs,label){
+function renderQs(qs,label,todayRun){
   confAbandon(practiceSet);
   statHold=[];
-  practiceSet={qs:qs,i:0,label:label||'',uid:Date.now(),orders:[],picks:[],done:[],revealed:[],confs:[],pend:[]};
+  practiceSet={qs:qs,i:0,label:label||'',uid:Date.now(),orders:[],picks:[],done:[],revealed:[],confs:[],pend:[],todayRun:todayRun||null};
   paintPractice();
   window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -4817,6 +4828,7 @@ function ans(btn,chosen,correct,k){const q=QDB[k];if(!q)return;
     try{paintPractice();}catch(e){}
   }
   const ex=document.getElementById('ex-'+k);if(ex&&typeof coachAddAskButton==='function')try{coachAddAskButton(ex,q);}catch(_){}
+  todayCountAnswer(k);
   updateStats();save();
   setTimeout(function(){revealConf(k);},80);
 }
@@ -5133,7 +5145,7 @@ function readiness(){
 }
 function rdBand(s){return s>=75?['Ready','rd-ok']:s>=PASS_PCT-5?['Borderline','rd-mid']:['Not yet','rd-low'];}
 function planHtml(){
-  var p=planGet(), pc=planPace(), dl=planDaysLeft(), r=readiness(), h='';
+  var p=planGet(), pc=planPace(), dl=planDaysLeft(), h='';
   try{h+=resHtml();}catch(e){}
   var today=new Date(); today.setHours(0,0,0,0);
   var min=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
@@ -5157,34 +5169,75 @@ function planHtml(){
     }
   }
   h+='</div>';
-  h+='<div class="plan"><div class="plan-l">Readiness estimate</div>';
-  if(!r){
-    h+='<div class="plan-m">Answer at least 20 questions to get an estimate.</div>';
-  }else{
-    var b=rdBand(r.score), col=r.score>=75?'var(--sc-good)':r.score>=PASS_PCT-5?'var(--sc-warn)':'var(--sc-bad)';
-    h+='<div class="rd-row"><div class="plan-big">'+r.score+'%</div><span class="rd-band '+b[1]+'">'+b[0]+'</span></div>'
-      +'<div class="rd-bar"><div class="rd-fill" style="width:'+Math.min(100,r.score)+'%;background:'+col+'"></div><div class="rd-pass" title="70% to pass"></div></div>'
-      +'<div class="rd-parts">'
-      +(r.hasMock?'Timed mocks (last '+r.mocks+'): '+r.mock+'%<br>':'<b>No timed mock yet.</b> Take one for a much better estimate.<br>')
-      +'Practice, weighted like the real exam: '+r.practice+'%<br>'
-      +'Mastered (still right after 2 weeks): '+r.masteredShare+'% of questions you have seen'
-      +'</div><div class="plan-m">An estimate, not a guarantee. Aim for 75% or better before test day.</div>';
-  }
-  h+='</div>';
+  h+=bookingHtml();
   return h;
 }
+/* Booking evidence is deliberately separate from the legacy numeric report snapshot. */
+function mockExposure(){
+  var seen=new Set(Object.keys(srsAll()));
+  (state.examHistory||[]).forEach(function(e){if(e&&Array.isArray(e.ids))e.ids.forEach(function(id){seen.add(id);});});
+  return seen;
+}
+function bookingStatus(now){
+  now=now==null?Date.now():now;
+  var track=trackId(), expected=examShape(140).scored, days=new Set();
+  var mocks=(state.examHistory||[]).filter(function(e){
+    return e&&e.track===track&&e.full===true&&e.total===expected&&Number.isFinite(e.ts)&&e.ts<=now&&now-e.ts<=21*86400000&&Number.isInteger(e.correct)&&e.correct>=0&&e.correct<=e.total;
+  }).slice().sort(function(a,b){return b.ts-a.ts;}).filter(function(e){
+    var d=new Date(e.ts).toDateString();if(days.has(d))return false;days.add(d);return true;
+  }).slice(0,2);
+  var seen=mockExposure();
+  var rows=activeDomains().map(function(d){
+    var bank=BANK.filter(function(q){return d.topics.indexOf(q.topic)>=0;});
+    var n=0,c=0;mocks.forEach(function(e){var x=e.domains&&e.domains[d.key];if(x&&Number.isInteger(x.n)&&x.n>0&&Number.isInteger(x.c)&&x.c>=0&&x.c<=x.n){n+=x.n;c+=x.c;}});
+    var covered=bank.filter(function(q){return seen.has(qid(q));}).length;
+    return {name:d.name,topics:d.topics,covered:covered,need:Math.min(3,bank.length),n:n,c:c};
+  });
+  var gap=rows.find(function(x){return x.covered<x.need||x.need===0;}),
+      weak=rows.filter(function(x){return x.n&&x.c*100<65*x.n;}).sort(function(a,b){return a.c/a.n-b.c/b.n;})[0];
+  var freshMin=Math.max(10,Math.ceil(expected*0.15));
+  function result(status,reason,action,domain){return {status:status,reason:reason,action:action,domain:domain,mocks:mocks,freshMin:freshMin};}
+  if(gap)return result('Not enough evidence','Build coverage in '+gap.name+' ('+gap.covered+' of '+gap.need+' distinct items).','drill',gap);
+  if(mocks.length<2)return result('Not enough evidence','Complete two full timed mocks on different days within 21 days on this exam track. '+mocks.length+' of 2 recorded.','mock');
+  if(mocks.some(function(e){return !Number.isInteger(e.fresh)||e.fresh<freshMin||e.fresh>e.total||!Number.isInteger(e.freshCorrect)||e.freshCorrect<0||e.freshCorrect>e.fresh;}))
+    return result('Not enough evidence','At least one mock had fewer than '+freshMin+' first-seen scored items. Practice scores on familiar questions are not strong evidence.','fresh');
+  if(rows.some(function(x){return !x.n;}))return result('Not enough evidence','The two mocks did not score every exam domain.','mock');
+  if(weak)return result('Getting close',weak.name+' is the lowest mock domain below 65% ('+weak.c+'/'+weak.n+').','drill',weak);
+  if(mocks.some(function(e){return e.correct*100<75*e.total||e.freshCorrect*100<70*e.fresh;}))
+    return result('Getting close','Aim for 75% overall and 70% on first-seen items in both mocks.','mixed');
+  return result('Consistent on timed mocks','Both recent full mocks met the overall, first-seen and domain practice targets.','mixed');
+}
+function bookingHtml(){
+  var r=bookingStatus(), text={drill:'Drill this domain',mock:'Open timed mocks',mixed:'Start a mixed review',fresh:'See mock evidence'};
+  return '<section class="plan" aria-labelledby="booking-title"><h3 class="plan-l" id="booking-title">Ready to Book?</h3>'
+    +'<div class="plan-big" id="booking-status">'+cEsc(r.status)+'</div><p class="plan-m">'+cEsc(r.reason)+'</p>'
+    +(r.mocks.length?'<ul class="booking-mocks">'+r.mocks.map(function(m){return '<li>'+cEsc(new Date(m.ts).toLocaleDateString())+': '+m.correct+'/'+m.total+' correct'+(Number.isInteger(m.fresh)&&m.fresh>0?' &middot; '+m.freshCorrect+'/'+m.fresh+' first-seen correct':' &middot; no first-seen evidence')+'</li>';}).join('')+'</ul>':'')
+    +'<button type="button" class="today-go ghost" onclick="bookingAction()">'+text[r.action]+'</button>'
+    +'<p class="plan-m">Practice signal, not a pass prediction. First-seen means no prior practice record or recorded mock assignment on this device. Keep a backup if you switch devices.</p></section>';
+}
+function openBooking(){
+  switchTab('review');var el=document.getElementById('booking-title');
+  if(el&&el.scrollIntoView)el.scrollIntoView({block:'start',behavior:motionPref()});
+  if(el&&el.focus){el.setAttribute('tabindex','-1');el.focus({preventScroll:true});}
+}
+function bookingAction(){
+  var r=bookingStatus();
+  if(r.action==='mock'||r.action==='fresh'){switchTab('final');window.scrollTo({top:0,behavior:motionPref()});return;}
+  switchTab('practice');
+  var pool=shuffle(BANK.filter(function(q){return inTrack(q.topic)&&(!r.domain||r.domain.topics.indexOf(q.topic)>=0);}));
+  if(pool.length){renderQs(pool.slice(0,5),r.domain?'Booking drill: '+r.domain.name:'Booking drill: mixed review');todayFocusQuestions();}
+}
 function planText(L){
-  var p=planGet(), dl=planDaysLeft(), pc=planPace(), r=readiness();
+  var p=planGet(), dl=planDaysLeft(), pc=planPace();
   L.push('');L.push('EXAM PLAN');L.push('  Exam: '+trackLabel());L.push('  Today sessions finished: '+todaySessions7()+' of the last 7 days');try{var _R=resLatest();if(_R)L.push('  Exam result: '+(_R.passed?'PASSED':'not passed')+' on '+_R.date+(_R.score!=null?' ('+_R.score+'%)':'')+(_R.readiness!=null?'  readiness going in '+_R.readiness+'%':''));}catch(e){}
   if(dl===null)L.push('  Exam date: not set');
   else{
     L.push('  Exam date: '+p.date+'  ('+(dl<0?'passed':dl+' days left')+')');
     if(pc)L.push('  Target: '+pc.perDay+'/day   Last 7 days: '+pc.recent+'/day   '+(pc.onTrack?'ON TRACK':'BEHIND'));
   }
-  if(r){
-    L.push('  Readiness estimate: '+r.score+'%  ('+rdBand(r.score)[0]+')');
-    L.push('    mocks '+(r.hasMock?r.mock+'%':'none')+' / practice '+r.practice+'% / mastered '+r.masteredShare+'%');
-  }
+  var booking=bookingStatus();
+  L.push('  Ready to Book? '+booking.status+' (practice signal, not a pass prediction)');
+  L.push('    '+booking.reason);
 }
 document.addEventListener('change',function(e){
   if(e.target&&e.target.id==='plan-date'){planSetDate(e.target.value);try{progRender();}catch(x){}try{var c=syncCfg();c.tried=0;syncPut(c);syncSend(true);}catch(x){}}
@@ -5255,8 +5308,8 @@ function todayRank(){
     return {d:d,lost:d.weight*(1-acc),pct:t?Math.round(c/t*100):null,avail:avail};
   }).filter(function(r){return r.avail>0;}).sort(function(a,b){return b.lost-a.lost;});
 }
-function todayPlan(){
-  var n=todaySize(), due=srsDueList(), nDue=Math.min(due.length,Math.ceil(n*0.6));
+function todayPlan(quick){
+  var n=quick?5:todaySize(), due=srsDueList(), nDue=Math.min(due.length,quick?n:Math.ceil(n*0.6));
   var rank=todayRank(), rest=n-nDue, alloc=[], left=rest;
   for(var i=0;i<rank.length&&left>0;i++){
     var k=Math.min(left,i===0?Math.ceil(rest*0.6):left,rank[i].avail);
@@ -5267,37 +5320,47 @@ function todayPlan(){
 function todayMockDue(){
   var dl=null;try{dl=planDaysLeft();}catch(e){}
   if(dl===null||dl<0||dl>14)return false;
-  var last=0;(state.examHistory||[]).forEach(function(e){if(e.ts>last)last=e.ts;});
+  var last=0;(state.examHistory||[]).forEach(function(e){if(e.track===trackId()&&e.full&&e.ts>last&&e.ts<=Date.now())last=e.ts;});
   return Date.now()-last>7*86400000;
 }
-function todayStart(){
-  var p=todayPlan(), qs=[], used={};
-  p.due.forEach(function(d){var id=qid(d.q);if(!used[id]){used[id]=1;qs.push(d.q);}});
+function todayStart(quick){
+  quick=quick===true;
+  var p=todayPlan(quick), qs=[], used=new Set();
+  function take(q){var id=qid(q);if(used.has(id))return false;used.add(id);qs.push(q);return true;}
+  p.due.forEach(function(d){take(d.q);});
   p.alloc.forEach(function(a){
-    var tries=0, got=0;
-    while(got<a.k&&tries<a.k*6){tries++;
-      var tp=a.r.d.topics[Math.floor(Math.random()*a.r.d.topics.length)], q=pickFrom(tp);
-      if(!q)continue; var id=qid(q); if(used[id])continue; used[id]=1; qs.push(q); got++;
-    }
+    var left=a.k, pool=shuffle(BANK.filter(function(q){return a.r.d.topics.indexOf(q.topic)>=0;}));
+    for(var i=0;i<pool.length&&left>0;i++)if(take(pool[i]))left--;
   });
-  if(!qs.length)return;
-  var o=todayGet(); o.date=todayStr(); o.start=state.total; o.n=qs.length; o.done=false; todayPut(o);
-  document.getElementById('questions-container').innerHTML='';
-  renderQs(qs,"Today's session");
-  save(); todayPaint();
-}
-function todayCheck(){
-  var o=todayGet(); if(o.date!==todayStr()||o.done||!o.n)return;
-  if(state.total-o.start<o.n){setTimeout(todayPaint,0);return;}   /* live "N of M" while in progress */
-  {
-    o.done=true; o.days=(o.days||[]).filter(function(ts){return ts>Date.now()-30*86400000;}); o.days.push(Date.now());
-    todayPut(o); setTimeout(todayPaint,0);
-    try{var c=syncCfg();c.tried=0;syncPut(c);}catch(e){}
+  if(qs.length<p.n){
+    var rest=shuffle(BANK.filter(function(q){return inTrack(q.topic);}));
+    for(var i=0;i<rest.length&&qs.length<p.n;i++)take(rest[i]);
   }
+  if(!qs.length)return;
+  var o=todayGet(), run={id:String(Date.now())+Math.random(),track:trackId(),answerIds:[]};
+  o.date=todayStr();o.track=run.track;o.runId=run.id;o.n=qs.length;o.done=false;o.answered=0;todayPut(o);
+  renderQs(qs,quick?'Today: 5-minute review':'Today: guided session',run);
+  todayPaint();todayFocusQuestions();
 }
+function todayFocusQuestions(){
+  var el=document.getElementById('questions-container');
+  if(el&&el.scrollIntoView)el.scrollIntoView({behavior:motionPref(),block:'start'});
+  if(el&&el.focus){el.setAttribute('tabindex','-1');el.focus({preventScroll:true});}
+}
+function todayCountAnswer(k){
+  var ps=practiceSet, run=ps&&ps.todayRun;
+  if(!run||run.track!==trackId()||k!==ps.uid+'-'+ps.i||run.answerIds.indexOf(k)>=0)return;
+  var o=todayGet();if(o.date!==todayStr()||o.runId!==run.id||o.done)return;
+  run.answerIds.push(k);o.answered=run.answerIds.length;
+  if(o.answered>=o.n){
+    o.done=true;o.days=(o.days||[]).filter(function(ts){return ts>Date.now()-30*86400000;});o.days.push(Date.now());
+  }
+  todayPut(o);setTimeout(todayPaint,0);
+}
+function todayCheck(){ if(document.getElementById('today-card'))setTimeout(todayPaint,0); }
 function todayPaint(){
   var el=document.getElementById('today-card'); if(!el)return;
-  var defs=TRACK_DEFS[COACH_STATE], t=trackId(), o=todayGet(), isToday=o.date===todayStr();
+  var defs=TRACK_DEFS[COACH_STATE], t=trackId(), o=todayGet(), isToday=o.date===todayStr()&&(!o.track||o.track===t);
   var sel='';
   if(defs){
     sel='<label class="today-x">Exam <select id="trk-sel" class="today-sel"><option value="lh"'+(t==='lh'?' selected':'')+'>Life &amp; Health</option>';
@@ -5305,13 +5368,13 @@ function todayPaint(){
     sel+='</select></label>';
   }
   var h='<div class="today-top"><div class="today-t">Today&#39;s session</div>'+sel+'</div>';
-  if(todayMockDue())h+='<div class="today-mock"><b>Take a timed mock exam today.</b> Your exam is close and you have not taken one this week. It is the best readiness check there is.</div>';
+  if(todayMockDue())h+='<div class="today-mock"><b>A timed mock is due.</b> Your exam is close and you have not taken a full mock for this track this week. <button class="today-go ghost" type="button" onclick="switchTab(\'final\')">Open timed mocks</button></div>';
   if(isToday&&o.done){
     h+='<div class="today-done">&#10003; Done for today ('+o.n+' questions). Nice work.</div>'
       +'<button id="today-go" class="today-go ghost" type="button">Do another round</button>';
-  }else if(isToday&&o.n){
-    var did=Math.max(0,state.total-o.start);
-    h+='<div class="today-p">In progress: <b>'+Math.min(did,o.n)+' of '+o.n+'</b> answered. Scroll down to keep going.</div>'
+  }else if(isToday&&o.n&&practiceSet&&practiceSet.todayRun&&practiceSet.todayRun.id===o.runId){
+    h+='<div class="today-p">In progress: <b>'+Math.min(o.answered||0,o.n)+' of '+o.n+'</b> answered.</div>'
+      +'<button class="today-go" type="button" onclick="todayFocusQuestions()">Continue this session</button>'
       +'<button id="today-go" class="today-go ghost" type="button">Start a fresh set</button>';
   }else{
     var p=todayPlan(), parts=[];
@@ -5319,11 +5382,14 @@ function todayPaint(){
     p.alloc.forEach(function(a,i){parts.push('<b>'+a.k+'</b> from '+cEsc(a.r.d.name)+(i===0?' ('+(a.r.pct===null?'not started yet':'your biggest gap')+', '+Math.round(a.r.d.weight*100)+'% of the exam)':''));});
     var tot=p.due.length+p.alloc.reduce(function(s,a){return s+a.k;},0);
     h+='<div class="today-p">'+tot+' questions: '+parts.join(' + ')+'.</div>'
-      +'<button id="today-go" class="today-go" type="button">&#9654; Start today&#39;s session</button>';
+      +'<button id="today-go" class="today-go" type="button">Start guided session</button>';
   }
-  h+='<div class="today-wk">Finished '+todaySessions7()+' of the last 7 days</div>';
+  h+='<button id="today-quick" class="today-go ghost" type="button">I have 5 minutes</button>'
+    +'<p class="today-p">After one answer, explain the rule out loud and why a wrong choice was tempting. <button class="today-booking" type="button" onclick="openBooking()">Ready to Book?</button></p>'
+    +'<div class="today-wk">Finished '+todaySessions7()+' of the last 7 days</div>';
   el.innerHTML=h;
-  document.getElementById('today-go').addEventListener('click',todayStart);
+  document.getElementById('today-go').addEventListener('click',function(){todayStart(false);});
+  document.getElementById('today-quick').addEventListener('click',function(){todayStart(true);});
   var s=document.getElementById('trk-sel');
   if(s)s.addEventListener('change',function(){
     try{localStorage.setItem(trackKey(),s.value);}catch(e){}

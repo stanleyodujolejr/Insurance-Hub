@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Client Conversation Lab | Insurance Hub</title>
+<style>
+:root { color-scheme:light; --paper:#f2f6f5; --surface:#fff; --ink:#132e2d; --muted:#4b6462; --accent:#125d54; --line:#c8d9d5; --soft:#e6f2ee; }
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#102321;--surface:#17302d;--ink:#e6f5f1;--muted:#acc7c1;--accent:#8de0ce;--line:#42615b;--soft:#203d38;}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body {margin:0;background:var(--paper);color:var(--ink);font:1rem/1.6 system-ui,sans-serif;}
+main {max-width:66rem;margin:auto;padding:clamp(1rem,4vw,3rem);}
+a {color:var(--accent);text-underline-offset:.2em;}
+header {padding:.75rem 0 1.25rem;}
+h1,h2,h3,p {margin:0 0 .65rem;}
+h1 {font-size:clamp(2rem,6vw,3.4rem);line-height:1.08;letter-spacing:-.045em;}
+h2 {font-size:clamp(1.45rem,4vw,2.05rem);line-height:1.16;letter-spacing:-.025em;}
+h3 {font-size:1.1rem;}
+small,.helper {color:var(--muted);}
+.badge {font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:750;}
+.panel {background:var(--surface);border:1px solid var(--line);border-radius:1rem;padding:clamp(1rem,3vw,1.75rem);}
+.fields {display:grid;gap:.5rem;margin:.85rem 0;}
+.layout {display:grid;grid-template-columns:minmax(12rem,1fr) minmax(0,2.7fr);gap:1rem;align-items:start;}
+@media(max-width:690px){.layout{grid-template-columns:minmax(0,1fr)}}
+button,input,textarea {font:inherit;}
+button {min-height:44px;background:var(--surface);border:1px solid var(--line);border-radius:.6rem;color:var(--ink);padding:.55rem .8rem;cursor:pointer;font-weight:650;}
+.case-list button{text-align:left}
+button[aria-pressed="true"],button.primary {background:var(--accent);border-color:var(--accent);color:var(--paper);}
+button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible {outline:.2rem solid var(--accent);outline-offset:.2rem;}
+textarea {width:100%;min-height:7rem;resize:vertical;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:.5rem;padding:.6rem .75rem;}
+label {font-weight:640;}
+.actions {display:flex;gap:.6rem;flex-wrap:wrap;margin:.75rem 0;}
+.scenario {background:var(--soft);padding:1rem;border-radius:.65rem;margin:.75rem 0 1rem;}
+.scenario p:last-child {margin-bottom:0;}
+#review,#sources,#result {margin-top:1.2rem;}
+#checks label {display:flex;align-items:flex-start;gap:.55rem;min-height:44px;font-weight:450;}
+#checks input {flex:none;width:1.2rem;height:1.2rem;margin-top:.18rem;accent-color:var(--accent);}
+.source {padding-top:.85rem;border-top:1px solid var(--line);}
+.status {min-height:1.6em;font-weight:620;}
+</style>
+</head>
+<body>
+<main>
+<nav aria-label="Insurance Hub"><a href="index.html">← Insurance Hub</a> · <a href="MD_Exam_Prep.html">Maryland exam prep</a></nav>
+<header>
+  <p class="badge">Maryland pilot · Training only</p>
+  <h1>Client Conversation Lab</h1>
+  <p>Practice saying the hard part in plain English. Reply to a fictional client, handle a follow-up, then compare your words against a coaching checklist.</p>
+  <p class="helper" id="privacy">Use fictional details only. Replies stay in this tab while you practice and are not saved by the lab or sent anywhere.</p>
+</header>
+<noscript><p>Turn on JavaScript to use the practice cases. The lab works offline once the page is open.</p></noscript>
+<div class="layout">
+  <aside class="panel case-list" aria-label="Practice cases">
+    <h2>Choose a case</h2>
+    <div class="fields">
+      <button type="button" data-case="term" aria-pressed="true">01 · Term conversion</button>
+      <button type="button" data-case="floor" aria-pressed="false">02 · The 0% IUL floor</button>
+      <button type="button" data-case="illustration" aria-pressed="false">03 · Read an illustration</button>
+    </div>
+  </aside>
+  <article class="panel">
+    <p class="badge" id="stage"></p>
+    <h2 id="case-title" tabindex="-1"></h2>
+    <div class="scenario">
+      <p class="helper">Fictional client</p>
+      <p id="prompt"></p>
+    </div>
+    <div id="reply-box">
+      <label for="reply">Your reply</label>
+      <textarea id="reply" maxlength="1500" autocomplete="off" spellcheck="false" aria-describedby="privacy" placeholder="Start with the direct answer. Then explain the why."></textarea>
+      <div class="actions">
+        <button class="primary" type="button" id="next">Continue</button>
+        <button type="button" id="reset">Start this case over</button>
+      </div>
+      <p class="status" id="status" role="status"></p>
+    </div>
+    <section hidden id="review" aria-labelledby="review-title">
+      <h3 id="review-title" tabindex="-1">Check your explanation</h3>
+      <p class="helper">This is a self-check, not an automated score. Mark only the points you actually covered across both replies.</p>
+      <details><summary>Read your two answers</summary><ol><li id="first-answer"></li><li id="second-answer"></li></ol></details>
+      <div id="checks" class="fields" role="group" aria-label="Self-check points"></div>
+      <p class="status" id="result" role="status"></p>
+      <details><summary>Reveal a model answer and follow-up</summary><p id="model"></p><p id="model-followup"></p></details>
+      <div class="actions"><button type="button" id="retry">Practice this case again</button></div>
+    </section>
+    <aside class="source" id="sources" aria-label="Source card">
+      <p class="badge">Source card</p>
+      <h3 id="source-title"></h3>
+      <p id="source-note"></p>
+      <p><a id="source-link" rel="noreferrer" target="_blank">Open reference (online, opens in a new tab)</a></p>
+      <p class="helper" id="source-edition"></p>
+      <p class="helper"><strong>Maryland check:</strong> <span id="md-check"></span> Use the current carrier-approved materials and issued policy before discussing a real case. This is not a quote, product recommendation, or carrier-approved script.</p>
+    </aside>
+  </article>
+</div>
+</main>
+<script>
+'use strict';
+const cases = {
+  term: {
+    title: 'Can I convert my term policy?',
+    prompt: 'My term policy is still active, but I want coverage that can last beyond the term. Can I switch it to permanent coverage?',
+    followup: 'Do I have until the last day of my term, and will my monthly price stay the same?',
+    checks: [
+      'I explained that conversion depends on the policy and is not automatic.',
+      'I said I would confirm the actual conversion window, instead of assuming it matches the term.',
+      'I did not promise the same premium, no new underwriting, or a particular permanent product without checking the contract.'
+    ],
+    model: 'Possibly. Some term policies let you move to a permanent policy during a specified conversion window. I’d check your policy to see if that option is still open and what the carrier makes available.',
+    modelFollowup: 'Not necessarily. The conversion deadline may differ from the end of the term, and the permanent policy may cost a different amount. Let’s verify the deadline, available options, requirements and actual new premium before you decide.',
+    source: 'Transamerica · Trendsetter term-life guide, conversions section',
+    sourceNote: 'This guide shows why the conversion period and available permanent plans matter. It is an example, not confirmation of your policy rights.',
+    sourceUrl: 'https://ani.transamerica.com/ani/Uploads/Pages/52349/transamerica-trendsetter-term-life-guide-ins%20professionals-133040R8_0823_D.pdf#page=13',
+    edition: 'Guide identifier: 133040R8 (08/23).',
+    md: 'Verify form, conversion deadline, eligibility, available conversion products and premiums for the specific policy.'
+  },
+  floor: {
+    title: 'Does a 0% floor protect my cash value?',
+    prompt: 'If this fictional IUL credits at least 0% in the index account, how could the policy value ever go down?',
+    followup: 'So if the index is down and the credit is 0%, could I still have to pay more to keep my coverage?',
+    checks: [
+      'I distinguished the index crediting floor from a guarantee about the policy’s total value.',
+      'I explained that policy charges may still come out even when the index credit is 0%.',
+      'I treated coverage and extra premiums as contract-specific, not as guaranteed by the floor.'
+    ],
+    model: 'Yes, policy value can go down. In this example, 0% is the minimum interest credit for that index account. It does not stop policy charges. If charges exceed what goes in, the policy value can fall.',
+    modelFollowup: 'It’s possible, but we can’t tell from the floor alone. We’d look at the current policy values, charges and funding, and check whether any no-lapse guarantee applies and whether its conditions are met.',
+    source: 'Transamerica · Index universal life insurance, professional FAQs',
+    sourceNote: 'The guaranteed-floor and no-lapse sections explain interest crediting, policy charges and conditional coverage protection.',
+    sourceUrl: 'https://www.transamerica.com/financial-pro/insurance/index-universal-life-insurance',
+    edition: 'Public carrier FAQ, checked December 21, 2026. No edition listed.',
+    md: 'Confirm the policy form, index account, actual floor, charges, and any no-lapse provisions. The practice example’s 0% is not a product-specific claim.'
+  },
+  illustration: {
+    title: 'Is the number in this illustration a promise?',
+    prompt: 'In this fictional illustration, one column shows a bigger policy value for year 20. Is that what I’ll actually get?',
+    followup: 'If I want to check whether my existing policy is still on track, should we just pull up the original illustration again?',
+    checks: [
+      'I pointed out which column reflects contract guarantees and which reflects assumptions.',
+      'I explained that the projected value is not a promise and actual results can differ.',
+      'I suggested requesting an updated in-force illustration for an existing policy and checking it alongside the contract and latest statement.'
+    ],
+    model: 'Not necessarily. The guaranteed column shows values under the policy’s guaranteed terms and the premium assumptions shown. The non-guaranteed column shows what could happen under the illustration’s assumptions. That larger number is not a promise.',
+    modelFollowup: 'The original is useful for comparison. For a current view, we can request an in-force illustration from the carrier and compare it with the policy and latest statement. The new projection still is not a promise.',
+    source: 'NAIC · Life insurance illustrations and Model #582 overview',
+    sourceNote: 'This overview explains guaranteed versus non-guaranteed elements and the purpose of an in-force illustration. The model is not a statement of Maryland law.',
+    sourceUrl: 'https://content.naic.org/insurance-topics/life-insurance-illustrations',
+    edition: 'Public regulator-association overview, checked December 21, 2026. No edition listed.',
+    md: 'Use the current carrier-approved Maryland illustration and applicable firm process; check assumptions, premium schedule and policy form.'
+  }
+};
+const el = (id) => document.getElementById(id);
+const buttons = Array.from(document.querySelectorAll('[data-case]'));
+const replies = Object.create(null);
+let current = 'term';
+function setReviewCount() {
+  const count = el('checks').querySelectorAll('input:checked').length;
+  el('result').textContent = count + ' of ' + cases[current].checks.length + ' points marked by you.';
+}
+function render() {
+  const item = cases[current];
+  const attempt = replies[current];
+  const step = attempt.step;
+  const done = step === 2;
+  for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.case === current));
+  el('stage').textContent = done ? 'Debrief' : 'Reply ' + (step + 1) + ' of 2';
+  el('case-title').textContent = item.title;
+  el('prompt').textContent = step === 0 ? item.prompt : item.followup;
+  el('reply-box').hidden = done;
+  el('review').hidden = !done;
+  el('reply').value = done ? '' : attempt.answers[step];
+  el('next').textContent = step === 0 ? 'Hear the follow-up' : 'Open the self-check';
+  el('status').textContent = '';
+  el('source-title').textContent = item.source;
+  el('source-note').textContent = item.sourceNote;
+  el('source-link').href = item.sourceUrl;
+  el('source-edition').textContent = item.edition;
+  el('md-check').textContent = item.md;
+  if (!done) return;
+  el('first-answer').textContent = attempt.answers[0];
+  el('second-answer').textContent = attempt.answers[1];
+  el('model').textContent = 'First reply: ' + item.model;
+  el('model-followup').textContent = 'Follow-up: ' + item.modelFollowup;
+  el('checks').replaceChildren();
+  for (const [index, wording] of item.checks.entries()) {
+    const label = document.createElement('label');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = attempt.checked[index] === true;
+    checkbox.addEventListener('change', () => {
+      attempt.checked[index] = checkbox.checked;
+      setReviewCount();
+    });
+    label.append(checkbox, document.createTextNode(wording));
+    el('checks').appendChild(label);
+  }
+  setReviewCount();
+}
+function activate(name) {
+  current = name;
+  replies[name] ??= {step: 0, answers: ['', ''], checked: []};
+  render();
+}
+function restart() {
+  delete replies[current];
+  activate(current);
+  el('case-title').focus();
+}
+for (const button of buttons) button.addEventListener('click', () => {
+  activate(button.dataset.case);
+  el('case-title').focus();
+});
+el('reply').addEventListener('input', () => {
+  const attempt = replies[current];
+  attempt.answers[attempt.step] = el('reply').value;
+  el('status').textContent = '';
+});
+el('next').addEventListener('click', () => {
+  const attempt = replies[current];
+  if (!el('reply').value.trim()) {
+    el('status').textContent = 'Write a short reply first.';
+    el('reply').focus();
+    return;
+  }
+  attempt.answers[attempt.step] = el('reply').value.trim();
+  attempt.step += 1;
+  render();
+  el(attempt.step === 2 ? 'review-title' : 'case-title').focus();
+});
+el('reset').addEventListener('click', restart);
+el('retry').addEventListener('click', restart);
+activate('term');
+</script>
+</body>
+</html>

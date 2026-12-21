@@ -28,6 +28,9 @@ const steps = [
   ['offline assets', ['tests/offline-check.mjs']],
   ['sync payload', ['tests/sync-payload.mjs']],
   ['sync hardening', ['tests/sync-hardening.mjs']],
+  ['Maryland pilot tests', ['tests/md-pilot.mjs']],
+  ['conversation lab tests', ['tests/conversation-lab.mjs']],
+  ['coach huddle tests', ['tests/coach-huddle.mjs']],
   ['MD and VA page suite', ['tests/md-va-exam-check.mjs']],
   ['GA page suite', ['tests/ga-exam-check.mjs']]
 ];
