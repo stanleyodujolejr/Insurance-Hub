@@ -1532,6 +1532,12 @@ var IHUB_BLUEPRINT = (function () {
  *   - Readiness per topic and a daily progress trend in the progress report.
  *   - Missed-question drill: wrong answers repeat until 2 correct in a row.
  *   - Timed topic quiz: 10 questions from one chapter, 10 minutes, pass at 70%.
+ *   - Exam mode mock: 10 questions weighted by the state outline, 10 minutes,
+ *     no feedback or answers until submit or time up, then score, pass or
+ *     fail and a per-topic breakdown.
+ *   - Progress backup: export and import MD, VA and GA study progress in one file.
+ *   - Study plan: test date, weak-topic lessons and quizzes for each day, and
+ *     a plain Today line that follows the countdown and readiness.
  *   - Audio mode: reads the current question and options with speech synthesis.
  *   - Print styles for the review list and the exam-day sheet.
  *   - Deck packs: export and import cards as a JSON file.
@@ -1725,6 +1731,9 @@ var IHUB_STUDY = (function () {
       h += '<div class="st-trend-cap">' + esc(pts[0].day) + ' to ' + esc(pts[pts.length - 1].day) + ' &middot; ' + pts.length + ' study day' + (pts.length === 1 ? '' : 's') + ' &middot; daily accuracy</div>';
     }
     h += '<div class="st-sec">Readiness by topic</div>' + readinessHtml(topicsNow(), hist);
+    var pdate = planDateRead();
+    var pl = studyPlan(daysUntil(pdate), readinessRows(topicsNow(), hist));
+    h += studyPlanHtml(pl, pdate);
     return h;
   }
 
@@ -1733,6 +1742,16 @@ var IHUB_STUDY = (function () {
     if (!body) return;
     var extra = progressExtra();
     try { body.innerHTML = String(body.innerHTML || '') + extra; } catch (e) {}
+    var inp = byId('st-plan-date');
+    if (inp) inp.onchange = function () { setStudyPlanDate(inp.value); };
+    try {
+      var btns = body.querySelectorAll ? body.querySelectorAll('.st-plan-quiz') : [];
+      for (var i = 0; i < btns.length; i++) {
+        (function (b) {
+          b.onclick = function () { startQuiz(b.getAttribute('data-plan-topic')); };
+        })(btns[i]);
+      }
+    } catch (e) {}
   }
 
   /* ---------- 1. Missed-question drill ---------- */
@@ -1829,6 +1848,7 @@ var IHUB_STUDY = (function () {
       var st = state;
       if (!st) return;
       if (quiz) cancelQuiz();
+      if (exam) cancelExam();
       clearDrillPending();
       var qs = shuffle(drillList());
       st.mode = 'drill';
@@ -1880,11 +1900,11 @@ var IHUB_STUDY = (function () {
     if (!ctl) return;
     var st = null;
     try { st = state; } catch (e) {}
-    var show = !!st && st.mode === 'topic';
+    var show = !!st && st.mode === 'topic' && !exam;
     try { ctl.style.display = show ? 'block' : 'none'; } catch (e) {}
     if (!show) return;
     var label = byId('quiz-label');
-    if (label) label.textContent = 'Chapter: ' + (quizTopicNow() || 'pick one');
+    if (label) label.textContent = 'Chapter: ' + (quizTopicNow() || 'pick one') + ' \u00b7 answer and tell show after each question';
   }
 
   function paintQuizBar() {
@@ -1962,6 +1982,7 @@ var IHUB_STUDY = (function () {
         return;
       }
       cancelQuiz();
+      if (exam) cancelExam();
       clearDrillPending();
       var qs = shuffle(pool).slice(0, QUIZ_SIZE);
       var now = Date.now();
@@ -1976,6 +1997,316 @@ var IHUB_STUDY = (function () {
       if (quiz && typeof setInterval === 'function') quiz.timer = setInterval(tickQuiz, 500);
       if (st) paintDrillInfo();
     } catch (e) { console.error('Study quiz failed:', e); }
+  }
+
+  /* ---------- 9. Exam mode mock ---------- */
+
+  var EXAM_SIZE = 10;
+  var exam = null;
+
+  /* The page stores its pass mark in PASS_PCT. Fall back to the quiz pass mark. */
+  function examPassPct() {
+    try { if (typeof PASS_PCT === 'number' && PASS_PCT > 0) return PASS_PCT; } catch (e) {}
+    return QUIZ_PASS_PCT;
+  }
+
+  function examOutcome(correct, total, passPct) {
+    total = total || 0;
+    var pp = passPct > 0 ? passPct : examPassPct();
+    var need = Math.ceil(total * pp / 100);
+    var pct = total ? Math.round(correct / total * 100) : 0;
+    return { passed: total > 0 && correct >= need, pct: pct, need: need, passPct: pp };
+  }
+
+  /* Split n questions over the outline domains by weight (largest remainder). */
+  function examQuotas(weights, n) {
+    var ws = [];
+    (weights || []).forEach(function (d) {
+      if (d && d.weight > 0 && d.topics && d.topics.length) ws.push(d);
+    });
+    var sum = 0;
+    ws.forEach(function (d) { sum += d.weight; });
+    if (!ws.length || !sum) return [];
+    var parts = ws.map(function (d) {
+      var exact = n * d.weight / sum;
+      return { d: d, exact: exact, n: Math.floor(exact) };
+    });
+    var left = n - parts.reduce(function (s, p) { return s + p.n; }, 0);
+    parts.sort(function (a, b) { return (b.exact - b.n) - (a.exact - a.n); });
+    for (var i = 0; left > 0 && parts.length; i++, left--) parts[i % parts.length].n++;
+    return parts;
+  }
+
+  function topicIn(list, topic) {
+    if (!list || !list.length) return true;
+    for (var i = 0; i < list.length; i++) if (list[i] === topic) return true;
+    return false;
+  }
+
+  /* Pick exam questions by official outline weights, staying on the chosen track. */
+  function examQuestions(bank, weights, n, topics) {
+    n = n && n > 0 ? n : EXAM_SIZE;
+    var pool = bank && bank.length ? bank : bankQs();
+    var track = topics && topics.length ? topics : null;
+    var used = {}, out = [];
+    function key(q) { return String((q && q.question) || ''); }
+    function inTrack(t) { return track ? topicIn(track, t) : true; }
+    examQuotas(weights, n).forEach(function (p) {
+      if (p.n <= 0) return;
+      var list = shuffle(pool.filter(function (q) {
+        return q && inTrack(q.topic) && topicIn(p.d.topics, q.topic) && !used[key(q)];
+      }));
+      var take = Math.min(p.n, list.length);
+      for (var i = 0; i < take; i++) { used[key(list[i])] = 1; out.push(list[i]); }
+    });
+    var rest = shuffle(pool.filter(function (q) { return q && inTrack(q.topic) && !used[key(q)]; }));
+    for (var j = 0; j < rest.length && out.length < n; j++) { used[key(rest[j])] = 1; out.push(rest[j]); }
+    if (!track && out.length < n) {
+      var rest2 = shuffle(pool.filter(function (q) { return q && !used[key(q)]; }));
+      for (var k = 0; k < rest2.length && out.length < n; k++) out.push(rest2[k]);
+    }
+    return shuffle(out).slice(0, n);
+  }
+
+  /* Per-topic result rows, weakest topic first. */
+  function examBreakdown(questions, answers) {
+    var by = {}, order = [];
+    (questions || []).forEach(function (q, i) {
+      var t = (q && q.topic) || 'Other';
+      if (!by[t]) { by[t] = { topic: t, total: 0, correct: 0 }; order.push(t); }
+      by[t].total++;
+      if (answers && answers[i] === (q && q.correct)) by[t].correct++;
+    });
+    return order.map(function (t) {
+      var x = by[t];
+      return { topic: x.topic, total: x.total, correct: x.correct, pct: x.total ? Math.round(x.correct / x.total * 100) : 0 };
+    }).sort(function (a, b) {
+      return (a.pct - b.pct) || (b.total - a.total) || (a.topic < b.topic ? -1 : a.topic > b.topic ? 1 : 0);
+    });
+  }
+
+  function examDisplayOrder(q) {
+    try {
+      if (typeof displayOrder === 'function') {
+        var o = displayOrder(q);
+        if (o && o.length) return o;
+      }
+    } catch (e) {}
+    var opts = (q && q.options) || {};
+    return ['A', 'B', 'C', 'D'].filter(function (l) { return typeof opts[l] === 'string'; }).map(function (l) { return [l, opts[l]]; });
+  }
+
+  function examCardsHtml() {
+    var h = '';
+    exam.qs.forEach(function (q, i) {
+      var picked = exam.answers[i];
+      h += '<div class="qcard st-exam-card" data-eq="' + i + '">';
+      h += '<div class="qnum">Exam question ' + (i + 1) + ' of ' + exam.total + '</div>';
+      h += '<div class="qtext">' + esc(q.question) + '</div><div class="options">';
+      examDisplayOrder(q).forEach(function (pair, slot) {
+        var on = picked === pair[0];
+        h += '<button type="button" class="opt' + (on ? ' picked' : '') + '" data-eidx="' + i + '" data-eletter="' + esc(pair[0]) + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
+          + '<span class="opt-letter">' + 'ABCD'.charAt(slot) + '</span><span>' + esc(pair[1]) + '</span></button>';
+      });
+      h += '</div></div>';
+    });
+    return h;
+  }
+
+  function bindExamCards() {
+    try {
+      var con = byId('questions-container');
+      var btns = con && con.querySelectorAll ? con.querySelectorAll('.st-exam-card .opt') : [];
+      for (var i = 0; i < btns.length; i++) {
+        (function (btn) {
+          btn.addEventListener('click', function () {
+            examPick(+btn.getAttribute('data-eidx'), btn.getAttribute('data-eletter'));
+          });
+        })(btns[i]);
+      }
+    } catch (e) {}
+  }
+
+  function lockExamCards() {
+    try {
+      var con = byId('questions-container');
+      var btns = con && con.querySelectorAll ? con.querySelectorAll('.st-exam-card .opt') : [];
+      for (var i = 0; i < btns.length; i++) { btns[i].disabled = true; btns[i].setAttribute('aria-disabled', 'true'); }
+      if (con && con.classList) con.classList.add('st-exam-locked');
+    } catch (e) {}
+  }
+
+  function paintExamBar() {
+    var bar = byId('exam-bar');
+    if (!bar) return;
+    if (!exam) {
+      try { bar.style.display = 'none'; bar.innerHTML = ''; bar.className = 'st-examb'; } catch (e) {}
+      return;
+    }
+    var total = exam.total;
+    var answered = 0;
+    Object.keys(exam.answers).forEach(function (k) { if (exam.answers[k] != null) answered++; });
+    try {
+      if (!exam.finished) {
+        var left = Math.max(0, exam.endsAt - Date.now());
+        var pp = examPassPct();
+        var meta = answered + ' of ' + total + ' answered &middot; no feedback until you submit &middot; pass mark ' + examOutcome(0, total, pp).need + ' of ' + total + ' (' + pp + '%)';
+        /* Keep the running bar in place so focus and clicks on Submit are not lost. */
+        var tEl = byId('exam-time'), mEl = byId('exam-meta');
+        if (bar.className === 'st-examb' && tEl && mEl) {
+          try { tEl.textContent = '\u23f1 ' + fmtClock(left); mEl.innerHTML = meta; } catch (e) {}
+          return;
+        }
+        bar.className = 'st-examb';
+        bar.style.display = 'block';
+        bar.innerHTML = '<span class="st-exam-tag">Exam mode</span>'
+          + '<span class="st-q-timer" id="exam-time">&#9201; ' + fmtClock(left) + '</span>'
+          + ' <span class="st-q-meta" id="exam-meta">' + meta + '</span>'
+          + ' <button type="button" class="st-btn st-sm st-exam-submit" id="exam-submit">Submit exam</button>';
+        var sb = byId('exam-submit');
+        if (sb) sb.onclick = function () { examSubmit(false); };
+        return;
+      }
+      var res = exam.result || { correct: 0, total: total, pct: 0, need: 0, passPct: examPassPct(), passed: false, breakdown: [] };
+      bar.className = 'st-examb ' + (res.passed ? 'st-pass' : 'st-fail');
+      bar.style.display = 'block';
+      var h = '<div class="st-exam-res"><span class="st-exam-tag">Exam mode</span>'
+        + '<b class="st-exam-verdict">' + (res.timedOut ? 'Time is up. ' : '') + (res.passed ? 'PASS' : 'FAIL') + '</b>'
+        + ' <span class="st-q-timer">' + res.correct + ' of ' + res.total + ' &middot; ' + res.pct + '%</span>'
+        + ' <span class="st-q-meta">Pass mark: ' + res.need + ' of ' + res.total + ' (' + res.passPct + '%).</span></div>';
+      h += '<div class="st-exam-brk-h">By topic</div><div class="st-exam-brk">';
+      (res.breakdown || []).forEach(function (b) {
+        var col = b.pct >= res.passPct ? 'var(--sc-good,#1B6F50)' : b.pct >= 50 ? 'var(--sc-warn,#d98b00)' : 'var(--sc-bad,#c0392b)';
+        h += '<div class="st-exam-brow"><span class="st-exam-bt">' + esc(b.topic) + '</span>'
+          + '<span class="st-exam-bv" style="color:' + col + '">' + b.correct + '/' + b.total + ' &middot; ' + b.pct + '%</span></div>';
+      });
+      h += '</div><div class="st-exam-btns"><button type="button" class="st-btn st-sm" id="exam-retry">New exam</button>'
+        + '<button type="button" class="st-btn st-sm st-btn-plain" id="exam-close">Close</button></div>';
+      bar.innerHTML = h;
+      var rb = byId('exam-retry');
+      if (rb) rb.onclick = function () { startExam(); };
+      var cb = byId('exam-close');
+      if (cb) cb.onclick = function () { closeExam(); };
+    } catch (e) {}
+  }
+
+  function examPick(idx, letter) {
+    if (!exam || exam.finished) return false;
+    if (idx == null || idx < 0 || idx >= exam.total) return false;
+    exam.answers[idx] = letter;
+    try {
+      var btns = document.querySelectorAll ? document.querySelectorAll('#questions-container .st-exam-card [data-eidx="' + idx + '"]') : [];
+      for (var i = 0; i < btns.length; i++) {
+        var on = btns[i].getAttribute('data-eletter') === letter;
+        if (btns[i].classList) btns[i].classList.toggle('picked', on);
+        btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    } catch (e) {}
+    paintExamBar();
+    return true;
+  }
+
+  function finishExam(timedOut) {
+    if (!exam || exam.finished) return;
+    exam.finished = true;
+    if (exam.timer) { try { clearInterval(exam.timer); } catch (e) {} exam.timer = 0; }
+    var correct = 0;
+    exam.qs.forEach(function (q, i) { if (exam.answers[i] === q.correct) correct++; });
+    var pp = examPassPct();
+    var out = examOutcome(correct, exam.total, pp);
+    exam.result = {
+      correct: correct, total: exam.total, pct: out.pct, need: out.need, passPct: pp,
+      passed: out.passed, timedOut: !!timedOut, breakdown: examBreakdown(exam.qs, exam.answers)
+    };
+    lockExamCards();
+    try {
+      if (typeof srsRecord === 'function') {
+        exam.qs.forEach(function (q, i) {
+          var p = exam.answers[i];
+          if (p && p !== q.correct) { try { srsRecord(q, false); } catch (e) {} }
+        });
+      }
+    } catch (e) {}
+    try {
+      var st = state;
+      if (st) {
+        st.examHistory = (st.examHistory || []).slice(-19);
+        st.examHistory.push({ ts: Date.now(), pct: out.pct, correct: correct, total: exam.total });
+      }
+    } catch (e) {}
+    saveNow();
+    paintExamBar();
+  }
+
+  function examSubmit(force, timedOut) {
+    if (!exam || exam.finished) return false;
+    var answered = 0;
+    Object.keys(exam.answers).forEach(function (k) { if (exam.answers[k] != null) answered++; });
+    var left = exam.total - answered;
+    if (!force && left > 0) {
+      var go = true;
+      try { if (typeof confirm === 'function') go = confirm(left + ' question(s) unanswered. Submit the exam anyway?'); } catch (e) { go = true; }
+      if (!go) return false;
+    }
+    finishExam(!!timedOut);
+    return true;
+  }
+
+  function examTick() {
+    if (!exam || exam.finished) return;
+    if (Date.now() >= exam.endsAt) { finishExam(true); return; }
+    paintExamBar();
+  }
+
+  function cancelExam(keepCards) {
+    if (exam && exam.timer) { try { clearInterval(exam.timer); } catch (e) {} }
+    exam = null;
+    var bar = byId('exam-bar');
+    if (bar) { try { bar.style.display = 'none'; bar.innerHTML = ''; bar.className = 'st-examb'; } catch (e) {} }
+    var con = byId('questions-container');
+    if (con) {
+      try { if (con.classList) con.classList.remove('st-exam-locked'); } catch (e) {}
+      if (!keepCards && con.querySelectorAll) {
+        try { var cards = con.querySelectorAll('.st-exam-card'); if (cards && cards.length) con.innerHTML = ''; } catch (e) {}
+      }
+    }
+    var ctl = byId('exam-ctl'); if (ctl) { try { ctl.style.display = 'block'; } catch (e) {} }
+    try { paintQuizCtl(); } catch (e) {}
+  }
+
+  function closeExam() { cancelExam(false); }
+
+  function startExam() {
+    try {
+      if (quiz) cancelQuiz();
+      clearDrillPending();
+      cancelExam();
+      var weights = null;
+      try { if (typeof OUTLINE_WEIGHTS !== 'undefined' && OUTLINE_WEIGHTS && OUTLINE_WEIGHTS.length) weights = OUTLINE_WEIGHTS; } catch (e) {}
+      var qs = examQuestions(bankQs(), weights, EXAM_SIZE, topicsNow());
+      if (!qs.length) {
+        try { alert('No questions are ready for exam mode yet.'); } catch (e) {}
+        return null;
+      }
+      try { if (typeof switchTab === 'function') switchTab('practice'); } catch (e) {}
+      var now = Date.now();
+      exam = {
+        qs: qs, answers: {}, finished: false, result: null,
+        total: qs.length, start: now, endsAt: now + QUIZ_SECONDS * 1000, timer: 0
+      };
+      var con = byId('questions-container');
+      if (con) {
+        try { if (con.classList) con.classList.remove('st-exam-locked'); } catch (e) {}
+        con.innerHTML = examCardsHtml();
+      }
+      bindExamCards();
+      var ctl = byId('exam-ctl'); if (ctl) { try { ctl.style.display = 'none'; } catch (e) {} }
+      try { paintQuizCtl(); } catch (e) {}
+      paintExamBar();
+      if (typeof setInterval === 'function') exam.timer = setInterval(examTick, 500);
+      paintDrillInfo();
+      return exam;
+    } catch (e) { console.error('Study exam mode failed:', e); return null; }
   }
 
   /* ---------- 5. Audio mode ---------- */
@@ -2373,6 +2704,383 @@ var IHUB_STUDY = (function () {
     } catch (e) {}
   }
 
+  /* ---------- 10. Progress backup (MD, VA, GA) ---------- */
+
+  var BACKUP_FORMAT = 'ihub-progress-backup';
+  var BACKUP_VERSION = 1;
+  var BACKUP_NAMES = { MD: 'Maryland', VA: 'Virginia', GA: 'Georgia' };
+  var SAVE_VER = { MD: 2, VA: 5, GA: 1 };
+
+  function readJsonLS(key) {
+    var raw = readLS(key);
+    if (!raw) return null;
+    try { return JSON.parse(raw); } catch (e) { return null; }
+  }
+
+  function listLSKeys() {
+    var out = [];
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (k) out.push(k);
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  /* Find the saved-progress key for a state: use the highest version found in
+     storage, else the key version that ships with the pages. */
+  function backupSaveKey(code, keys) {
+    var re = new RegExp('^' + String(code).toLowerCase() + '_exam_v\\d+$');
+    var best = '', bestV = -1;
+    (keys || []).forEach(function (k) {
+      if (!re.test(String(k))) return;
+      var v = parseInt(String(k).split('_v').pop(), 10) || 0;
+      if (v > bestV) { bestV = v; best = String(k); }
+    });
+    if (best) return best;
+    return String(code).toLowerCase() + '_exam_v' + (SAVE_VER[code] || 1);
+  }
+
+  function backupKeyFor(code, key) {
+    if (!key) return '';
+    var re = new RegExp('^' + String(code).toLowerCase() + '_exam_v\\d+$');
+    return re.test(String(key)) ? String(key) : '';
+  }
+
+  /* Build one backup object holding the study progress of MD, VA and GA.
+     `get` reads a storage key; `keys` lists storage keys for the scan. */
+  function backupBuild(get, keys) {
+    get = typeof get === 'function' ? get : readLS;
+    keys = keys || listLSKeys();
+    var out = { format: BACKUP_FORMAT, version: BACKUP_VERSION, saved: new Date().toISOString(), states: {} };
+    ['MD', 'VA', 'GA'].forEach(function (code) {
+      var entry = {};
+      var key = backupSaveKey(code, keys);
+      var save = readSafe(get(key));
+      if (save && typeof save === 'object' && !Array.isArray(save)) { entry.save = save; entry.key = key; }
+      var plan = readSafe(get('ihub_plan_' + code));
+      if (plan && typeof plan === 'object' && !Array.isArray(plan)) entry.plan = plan;
+      var res = readSafe(get('ihub_results_' + code));
+      if (Array.isArray(res)) entry.results = res;
+      var trk = null;
+      try { trk = get('ihub_track_' + code); } catch (e) {}
+      if (trk) entry.track = String(trk);
+      var today = readSafe(get('ihub_today_' + code));
+      if (today && typeof today === 'object' && !Array.isArray(today)) entry.today = today;
+      out.states[code] = entry;
+    });
+    return out;
+  }
+
+  function readSafe(raw) {
+    if (raw == null) return null;
+    if (typeof raw === 'object') return raw;
+    try { return JSON.parse(String(raw)); } catch (e) { return null; }
+  }
+
+  function backupText() {
+    saveNow();
+    return JSON.stringify(backupBuild(readLS, listLSKeys()), null, 1);
+  }
+
+  function looksLikeSave(o) {
+    return !!o && typeof o === 'object' && !Array.isArray(o)
+      && (typeof o.total !== 'undefined' || Array.isArray(o.reviewHistory) || (o.srs && typeof o.srs === 'object') || (o.topicScores && typeof o.topicScores === 'object'));
+  }
+
+  function backupParse(text) {
+    var o;
+    try { o = JSON.parse(String(text)); } catch (e) {
+      return { ok: false, error: 'That file could not be read as a backup file.' };
+    }
+    if (!o || typeof o !== 'object' || o.format !== BACKUP_FORMAT) {
+      return { ok: false, error: 'That file is not an Insurance-Hub progress backup.' };
+    }
+    if (o.version !== BACKUP_VERSION) {
+      return { ok: false, error: 'That backup file uses a version this page does not understand.' };
+    }
+    if (!o.states || typeof o.states !== 'object') {
+      return { ok: false, error: 'That backup has no study progress in it.' };
+    }
+    var clean = {}, any = false;
+    ['MD', 'VA', 'GA'].forEach(function (code) {
+      var e = o.states[code];
+      if (!e || typeof e !== 'object' || Array.isArray(e)) return;
+      var out = {};
+      if (looksLikeSave(e.save)) { out.save = e.save; any = true; var k = backupKeyFor(code, e.key); if (k) out.key = k; }
+      if (e.plan && typeof e.plan === 'object' && !Array.isArray(e.plan)) out.plan = e.plan;
+      if (Array.isArray(e.results)) out.results = e.results;
+      if (typeof e.track === 'string' && e.track) out.track = e.track;
+      if (e.today && typeof e.today === 'object' && !Array.isArray(e.today)) out.today = e.today;
+      if (Object.keys(out).length) clean[code] = out;
+    });
+    if (!any) return { ok: false, error: 'That backup has no study progress in it.' };
+    return { ok: true, states: clean, saved: typeof o.saved === 'string' ? o.saved : '' };
+  }
+
+  function writeBackupSave(key, obj) {
+    try {
+      if (typeof IHUB_STORE !== 'undefined' && IHUB_STORE && typeof IHUB_STORE.write === 'function') {
+        var r = IHUB_STORE.write(key, obj);
+        return !!(r && r.ok);
+      }
+    } catch (e) {}
+    try { localStorage.setItem(key, JSON.stringify(obj)); return true; } catch (e) { return false; }
+  }
+
+  function backupRestore(states) {
+    if (!states || typeof states !== 'object') return { ok: false, codes: [] };
+    var codes = [];
+    var order = ['MD', 'VA', 'GA'];
+    for (var i = 0; i < order.length; i++) {
+      var code = order[i];
+      var e = states[code];
+      if (!e || typeof e !== 'object') continue;
+      if (e.save && looksLikeSave(e.save)) {
+        var target = backupKeyFor(code, e.key) || backupSaveKey(code, listLSKeys());
+        if (!writeBackupSave(target, e.save)) return { ok: false, codes: [] };
+      }
+      if (e.plan && typeof e.plan === 'object') writeLS('ihub_plan_' + code, JSON.stringify(e.plan));
+      if (Array.isArray(e.results)) writeLS('ihub_results_' + code, JSON.stringify(e.results));
+      if (typeof e.track === 'string' && e.track) writeLS('ihub_track_' + code, e.track);
+      if (e.today && typeof e.today === 'object') writeLS('ihub_today_' + code, JSON.stringify(e.today));
+      if (codes.indexOf(code) < 0) codes.push(code);
+    }
+    return { ok: codes.length > 0, codes: codes };
+  }
+
+  function backupLabels(codes) {
+    return (codes || []).map(function (c) { return BACKUP_NAMES[c] || c; }).join(', ');
+  }
+
+  function importBackupText(text) {
+    var r = backupParse(text);
+    if (!r.ok) {
+      try { alert(r.error); } catch (e) {}
+      return false;
+    }
+    var codes = Object.keys(r.states);
+    var go = false;
+    try {
+      if (typeof confirm === 'function') {
+        go = confirm('Import this backup and replace the saved progress for ' + backupLabels(codes) + '? Your current progress for those states on this device will be replaced.');
+      }
+    } catch (e) {}
+    if (!go) return false;
+    var w = backupRestore(r.states);
+    if (!w.ok) {
+      try { alert('The backup could not be saved in this browser. Your old progress is still here.'); } catch (e) {}
+      return false;
+    }
+    try { alert('Backup restored for ' + backupLabels(w.codes) + '. The page will reload to show it.'); } catch (e) {}
+    try {
+      if (typeof location !== 'undefined' && location && typeof location.reload === 'function') location.reload();
+    } catch (e) {}
+    return true;
+  }
+
+  function exportBackup() {
+    try {
+      var text = backupText();
+      var blob = new Blob([text], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = make('a', '', '');
+      if (!a) return;
+      a.href = url;
+      a.download = 'insurance-hub-progress-' + new Date().toISOString().slice(0, 10) + '.json';
+      try { document.body.appendChild(a); a.click(); document.body.removeChild(a); } catch (e) {}
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 1000);
+    } catch (e) {
+      try { alert('Could not export the backup in this browser.'); } catch (e2) {}
+    }
+  }
+
+  function openBackupFile() {
+    var inp = byId('backup-file');
+    if (inp && typeof inp.click === 'function') inp.click();
+  }
+
+  function onBackupFile(ev) {
+    try {
+      var input = (ev && ev.target) || byId('backup-file');
+      var file = input && input.files && input.files[0];
+      if (!file) return;
+      var fr = new FileReader();
+      fr.onload = function () { importBackupText(String(fr.result || '')); };
+      fr.readAsText(file);
+      try { input.value = ''; } catch (e) {}
+    } catch (e) {
+      try { alert('Could not read that file.'); } catch (e2) {}
+    }
+  }
+
+  /* ---------- 11. Study plan to a test date ---------- */
+
+  var PLAN_VIEW_DAYS = 7;
+  var PLAN_TOPICS_PER_DAY = 2;
+
+  function isoDay(d) {
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+
+  /* Days from today (local midnight) to a YYYY-MM-DD test date. */
+  function daysUntil(dateStr, nowMs) {
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr))) return null;
+    var a = String(dateStr).split('-');
+    var target = new Date(+a[0], +a[1] - 1, +a[2]);
+    var now = new Date(typeof nowMs === 'number' ? nowMs : Date.now());
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((target - today) / 86400000);
+  }
+
+  function stateCode() {
+    try { if (typeof COACH_STATE !== 'undefined' && COACH_STATE) return COACH_STATE; } catch (e) {}
+    return 'MD';
+  }
+
+  function planDateRead() {
+    try {
+      if (typeof planGet === 'function') {
+        var p = planGet();
+        if (p && typeof p.date === 'string') return p.date;
+      }
+    } catch (e) {}
+    var o = readJsonLS('ihub_plan_' + stateCode());
+    return o && typeof o.date === 'string' ? o.date : '';
+  }
+
+  function setStudyPlanDate(dateStr) {
+    dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || '')) ? String(dateStr) : '';
+    try {
+      if (typeof planSetDate === 'function') {
+        planSetDate(dateStr);
+      } else {
+        var key = 'ihub_plan_' + stateCode();
+        var p = readJsonLS(key) || {};
+        p.date = dateStr;
+        writeLS(key, JSON.stringify(p));
+      }
+    } catch (e) {
+      try {
+        var key2 = 'ihub_plan_' + stateCode();
+        var p2 = readJsonLS(key2) || {};
+        p2.date = dateStr;
+        writeLS(key2, JSON.stringify(p2));
+      } catch (e2) {}
+    }
+    try { if (typeof progRender === 'function') progRender(); } catch (e) {}
+    return planDateRead();
+  }
+
+  /* Weak topics first: unready, sorted by accuracy, then fewest tries. */
+  function planWeak(rows) {
+    return (rows || []).filter(function (r) { return r && r.topic && !r.ready; })
+      .sort(function (a, b) {
+        return (a.pct - b.pct) || (a.n - b.n) || (a.topic < b.topic ? -1 : a.topic > b.topic ? 1 : 0);
+      });
+  }
+
+  function planDayTopics(weak, dayIndex) {
+    if (!weak || !weak.length) return [];
+    var k = Math.min(PLAN_TOPICS_PER_DAY, weak.length);
+    var out = [];
+    for (var j = 0; j < k; j++) {
+      var r = weak[(dayIndex * k + j) % weak.length];
+      out.push({ topic: r.topic, pct: r.pct, n: r.n });
+    }
+    return out;
+  }
+
+  function planDayText(day, daysLeft) {
+    if (day.day === 0 && daysLeft === 0) return 'Exam day. Light review only. Rest and arrive early.';
+    var parts = [];
+    (day.topics || []).forEach(function (t) {
+      parts.push('Lesson: read the ' + t.topic + ' review notes. Quiz: take the 10-question timed ' + t.topic + ' quiz.');
+    });
+    if (!parts.length) parts.push('All topics are ready. Take one 10-question learning quiz to stay sharp.');
+    if (day.mock) parts.push('Exam-mode mock: 10 questions, no feedback until you submit.');
+    return parts.join(' ');
+  }
+
+  function studyPlan(daysLeft, rows) {
+    var weak = planWeak(rows);
+    var out = { set: false, past: false, daysLeft: null, weak: weak, headline: '', today: null, days: [] };
+    if (daysLeft == null || isNaN(daysLeft)) return out;
+    daysLeft = Math.floor(daysLeft);
+    out.set = true;
+    out.daysLeft = daysLeft;
+    if (daysLeft < 0) {
+      out.past = true;
+      out.headline = 'That date has passed. Pick a new test date.';
+      return out;
+    }
+    if (daysLeft === 0) {
+      out.headline = 'Today is exam day';
+      out.today = { day: 0, label: 'Today', topics: [], mock: false, text: 'Exam day. Light review only. Rest and arrive early.' };
+      return out;
+    }
+    out.headline = daysLeft + ' day' + (daysLeft === 1 ? '' : 's') + ' left';
+    var count = Math.min(daysLeft, PLAN_VIEW_DAYS);
+    for (var d = 0; d < count; d++) {
+      var topics = planDayTopics(weak, d);
+      var mock = weak.length ? (d > 0 && d % 4 === 0) : (d % 3 === 0);
+      var day = {
+        day: d,
+        label: d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : 'In ' + d + ' days',
+        topics: topics, mock: mock, text: ''
+      };
+      day.text = planDayText(day, daysLeft);
+      out.days.push(day);
+    }
+    out.today = out.days[0] || null;
+    return out;
+  }
+
+  function studyPlanHtml(plan, dateStr) {
+    var today = isoDay(new Date());
+    var h = '<div class="st-sec">Study plan to test date</div><div class="st-plan">';
+    h += '<div class="st-plan-pick"><label class="st-plan-l" for="st-plan-date">Test date</label>'
+      + '<input id="st-plan-date" class="plan-date st-plan-date" type="date" min="' + today + '" value="' + esc(dateStr || '') + '">';
+    if (plan && plan.set && !plan.past) h += '<span class="st-plan-left">' + esc(plan.headline) + '</span>';
+    h += '</div>';
+    if (!plan || !plan.set) {
+      h += '<div class="prog-note">Pick your test date to get a day-by-day plan with lessons and quizzes for your weak topics.</div></div>';
+      return h;
+    }
+    if (plan.past) {
+      h += '<div class="prog-note">' + esc(plan.headline) + '</div></div>';
+      return h;
+    }
+    if (plan.daysLeft === 0) {
+      h += '<div class="st-plan-today"><div class="st-plan-t">Today</div><div>' + esc(plan.today ? plan.today.text : 'Exam day. Light review only.') + '</div></div></div>';
+      return h;
+    }
+    var t = plan.today;
+    if (t) {
+      h += '<div class="st-plan-today"><div class="st-plan-t">Today &middot; ' + esc(plan.headline) + '</div>';
+      h += '<div class="st-plan-do">' + esc(t.text) + '</div>';
+      (t.topics || []).forEach(function (x) {
+        h += '<div class="st-plan-btnrow"><button type="button" class="st-btn st-sm st-plan-quiz" data-plan-topic="' + esc(x.topic) + '">Start ' + esc(x.topic) + ' quiz</button></div>';
+      });
+      h += '</div>';
+    }
+    if (plan.days.length > 1) {
+      h += '<div class="st-plan-sub">Next days</div><div class="st-plan-days">';
+      plan.days.slice(1).forEach(function (d) {
+        h += '<div class="st-plan-day"><div class="st-plan-dt">' + esc(d.label) + '</div><div class="st-plan-dd">' + esc(d.text) + '</div></div>';
+      });
+      h += '</div>';
+    } else if (plan.daysLeft === 1) {
+      h += '<div class="prog-note">The exam is tomorrow. Do today\'s plan, then rest.</div>';
+    }
+    h += '<div class="st-note">Plan updates as the test date gets closer and as your topic readiness changes. Ready means ' + READY_MIN_TRIES + ' attempts at ' + READY_MIN_PCT + '% or better.</div>';
+    h += '</div>';
+    return h;
+  }
+
   /* ---------- wrapping page functions ---------- */
 
   function noteAnswer(q, ok) {
@@ -2457,6 +3165,7 @@ var IHUB_STUDY = (function () {
             if (typeof COACH_G !== 'undefined' && COACH_G && COACH_G.length > glossBase) COACH_G.length = glossBase;
             drillPending = [];
             cancelQuiz();
+            cancelExam(false);
             paintDrillInfo();
             saveNow();
           }
@@ -2469,6 +3178,7 @@ var IHUB_STUDY = (function () {
     if (typeof renderQs === 'function') {
       var origRender = renderQs;
       window.renderQs = function () {
+        if (exam) cancelExam();
         if (quiz && !quiz.launch) cancelQuiz();
         var r = origRender.apply(this, arguments);
         try { decorateAudio(); } catch (e) {}
@@ -2514,6 +3224,7 @@ var IHUB_STUDY = (function () {
     if (typeof generateQuestions === 'function') {
       var origGen = generateQuestions;
       window.generateQuestions = function () {
+        try { if (exam) cancelExam(); } catch (e) {}
         try { if (state && state.mode === 'drill') { startDrill(); return; } } catch (e) {}
         return origGen.apply(this, arguments);
       };
@@ -2522,6 +3233,7 @@ var IHUB_STUDY = (function () {
       var origMode = setMode;
       window.setMode = function (m) {
         try {
+          if (exam) cancelExam();
           if (quiz && !quiz.finished && m !== 'topic') cancelQuiz();
           if (m !== 'drill' && drillPending.length) drillPending = [];
         } catch (e) {}
@@ -2533,6 +3245,7 @@ var IHUB_STUDY = (function () {
     if (typeof selTopic === 'function') {
       var origSel = selTopic;
       window.selTopic = function () {
+        try { if (exam) cancelExam(); } catch (e) {}
         var r = origSel.apply(this, arguments);
         try { paintQuizCtl(); } catch (e) {}
         return r;
@@ -2600,6 +3313,50 @@ var IHUB_STUDY = (function () {
     '.st-quizbar.st-pass{background:rgba(27,111,80,.16);border:1.5px solid #1B6F50}',
     '.st-quizbar.st-fail{background:rgba(192,57,43,.12);border:1.5px solid #c0392b}',
     '.st-tools{display:none;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}',
+    '.st-mode-tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:3px 7px;border-radius:5px}',
+    '.st-mode-learn{background:rgba(27,111,80,.14);color:#1B6F50}',
+    '[data-theme="dark"] .st-mode-learn{background:rgba(127,211,173,.16);color:#7fd3ad}',
+    '.st-mode-exam{background:#1c2a44;color:#ffb020}',
+    '.st-examctl .st-exam-start{background:#1c2a44;border-color:#1c2a44}',
+    '[data-theme="dark"] .st-examctl .st-exam-start{background:#3b5b8c;border-color:#3b5b8c}',
+    '.st-examb{display:none;position:sticky;top:0;z-index:7;margin-bottom:12px;padding:11px 13px;border-radius:10px;background:#1c2a44;color:#fff;border:2px solid #2A5FA5;font-size:13px;line-height:1.6;box-shadow:0 3px 12px rgba(0,0,0,.18)}',
+    '.st-examb.st-pass{border-color:#2f9e76}',
+    '.st-examb.st-fail{border-color:#e05a4b}',
+    '.st-exam-tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:#ffb020;color:#1c2a44;padding:2px 7px;border-radius:5px;margin-right:6px}',
+    '.st-examb .st-q-timer{font-weight:800;font-variant-numeric:tabular-nums;color:#fff}',
+    '.st-examb .st-q-meta{color:rgba(255,255,255,.82)}',
+    '.st-examb .st-exam-submit{float:right;background:#ffb020;border-color:#ffb020;color:#1c2a44}',
+    '.st-examb .st-btn-plain{color:#fff;border-color:rgba(255,255,255,.55)}',
+    '.st-exam-verdict{font-size:15px;letter-spacing:.04em}',
+    '.st-exam-res{margin-bottom:8px}',
+    '.st-exam-brk-h{font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.75;margin:4px 0}',
+    '.st-exam-brow{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.14);font-size:12px}',
+    '.st-exam-bt{flex:1}',
+    '.st-exam-bv{font-weight:700;white-space:nowrap}',
+    '.st-exam-btns{margin-top:8px}',
+    '.st-exam-card{border-left:5px solid #2A5FA5;background:#f6f9ff}',
+    '[data-theme="dark"] .st-exam-card{background:#162033;border-left-color:#7fb3ff}',
+    '.st-exam-card .qnum{text-transform:uppercase;letter-spacing:.06em;color:#2A5FA5;font-weight:800}',
+    '[data-theme="dark"] .st-exam-card .qnum{color:#9cc4ff}',
+    '.st-exam-card .opt.picked{background:#dfe9ff;border-color:#2A5FA5}',
+    '[data-theme="dark"] .st-exam-card .opt.picked{background:#22324d;border-color:#7fb3ff}',
+    '.st-exam-card .opt[disabled]{cursor:default;opacity:.85}',
+    '.st-backup-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}',
+    '.st-plan{margin-bottom:6px}',
+    '.st-plan-pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}',
+    '.st-plan-l{font-size:12px;font-weight:700}',
+    '.st-plan-left{font-size:13px;font-weight:700;color:#1B6F50}',
+    '[data-theme="dark"] .st-plan-left{color:#7fd3ad}',
+    '.st-plan-today{padding:10px 12px;border-radius:9px;background:rgba(27,111,80,.09);font-size:13px;line-height:1.6;margin-bottom:10px}',
+    '.st-plan-t{font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#1B6F50;margin-bottom:3px}',
+    '[data-theme="dark"] .st-plan-t{color:#7fd3ad}',
+    '.st-plan-btnrow{display:inline-block;margin:6px 6px 0 0}',
+    '.st-plan-btnrow .st-btn{margin-left:0}',
+    '.st-plan-sub{font-size:12px;font-weight:700;margin-bottom:5px}',
+    '.st-plan-days{display:flex;flex-direction:column;gap:6px}',
+    '.st-plan-day{padding:7px 10px;border-radius:8px;background:rgba(127,127,127,.09);font-size:12px;line-height:1.55}',
+    '.st-plan-dt{font-weight:700;margin-bottom:2px}',
+    '.st-plan-dd{font-size:12px}',
     '.st-audio-btn{margin:10px 0 0;padding:7px 11px;border-radius:8px;border:1.5px solid rgba(127,127,127,.45);background:transparent;color:inherit;font-size:12px;font-weight:600;cursor:pointer}',
     '.st-ov{display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,35,.62);padding:18px;overflow:auto;flex-direction:column;align-items:center}',
     '.st-ov .st-sheet{background:#fff;color:#1a1a1a;max-width:680px;width:100%;border-radius:12px;padding:20px 22px;margin:0 auto 12px}',
@@ -2673,7 +3430,8 @@ var IHUB_STUDY = (function () {
       /* quiz start control under the chapter picker */
       if (byId('quiz-ctl') === null) {
         var qc = make('div', 'st-quizctl',
-          '<div class="st-qctlrow"><button type="button" class="st-btn" id="quiz-start">&#9201; Timed quiz: 10 questions &middot; 10:00</button>'
+          '<div class="st-qctlrow"><span class="st-mode-tag st-mode-learn">Learning mode</span>'
+          + '<button type="button" class="st-btn" id="quiz-start">&#9201; Learning quiz: 10 questions &middot; 10:00</button>'
           + '<span class="st-qlabel" id="quiz-label"></span></div>');
         if (qc) {
           qc.id = 'quiz-ctl';
@@ -2689,6 +3447,28 @@ var IHUB_STUDY = (function () {
         }
       }
 
+      /* exam mode control: weighted mock, no feedback until submit */
+      if (byId('exam-ctl') === null) {
+        var ec = make('div', 'st-quizctl st-examctl',
+          '<div class="st-qctlrow"><span class="st-mode-tag st-mode-exam">Exam mode</span>'
+          + '<button type="button" class="st-btn st-exam-start" id="exam-start">&#128221; Exam mode mock: 10 questions &middot; 10:00</button>'
+          + '<span class="st-qlabel">Weighted like your state exam. No feedback, no confidence prompt and no answers until you submit or time runs out.</span></div>');
+        if (ec) {
+          ec.id = 'exam-ctl';
+          var qcEl = byId('quiz-ctl');
+          if (!qcEl || !insertAfter(qcEl, ec)) {
+            var tsE = byId('topic-section');
+            if (!tsE || !insertAfter(tsE, ec)) {
+              var tpE = byId('tab-practice');
+              if (tpE) addTo(tpE, ec);
+            }
+          }
+          var xb = byId('exam-start');
+          if (!xb) xb = ec.querySelector ? ec.querySelector('#exam-start') : null;
+          if (xb) xb.onclick = function () { startExam(); };
+        }
+      }
+
       /* quiz bar above the question list */
       if (byId('quiz-bar') === null) {
         var bar = make('div', 'st-quizbar', '');
@@ -2698,6 +3478,19 @@ var IHUB_STUDY = (function () {
           if (!con || !insertBefore(con, bar)) {
             var tp3 = byId('tab-practice');
             if (tp3) addTo(tp3, bar);
+          }
+        }
+      }
+
+      /* exam mode bar above the question list */
+      if (byId('exam-bar') === null) {
+        var xbar = make('div', 'st-examb', '');
+        if (xbar) {
+          xbar.id = 'exam-bar';
+          var conX = byId('questions-container');
+          if (!conX || !insertBefore(conX, xbar)) {
+            var tpX = byId('tab-practice');
+            if (tpX) addTo(tpX, xbar);
           }
         }
       }
@@ -2774,6 +3567,46 @@ var IHUB_STUDY = (function () {
         }
       }
 
+      /* progress backup buttons: one file for MD, VA and GA */
+      if (byId('backup-tools') === null) {
+        var bt = make('div', 'st-backup-tools', '');
+        if (bt) {
+          bt.id = 'backup-tools';
+          var be = make('button', 'prog-btn', '&#8681; Export backup');
+          if (be) {
+            be.id = 'backup-export';
+            be.type = 'button';
+            be.title = 'Save study progress for MD, VA and GA to one file';
+            be.onclick = exportBackup;
+            addTo(bt, be);
+          }
+          var bi = make('button', 'prog-btn', '&#8679; Import backup');
+          if (bi) {
+            bi.id = 'backup-import';
+            bi.type = 'button';
+            bi.title = 'Load a backup file with study progress for MD, VA and GA';
+            bi.onclick = openBackupFile;
+            addTo(bt, bi);
+          }
+          var bf = make('input', '', '');
+          if (bf) {
+            bf.id = 'backup-file';
+            bf.type = 'file';
+            bf.accept = 'application/json,.json';
+            bf.style.display = 'none';
+            bf.onchange = onBackupFile;
+            addTo(bt, bf);
+          }
+          var bl = make('span', 'st-qlabel', 'One file holds study progress for MD, VA and GA.');
+          if (bl) addTo(bt, bl);
+          var pa2 = document.querySelector ? document.querySelector('.prog-actions') : null;
+          if (!pa2 || !insertAfter(pa2, bt)) {
+            var tpB = byId('tab-practice');
+            if (tpB) addTo(tpB, bt);
+          }
+        }
+      }
+
       /* overlay + print-only sheet */
       if (byId('exam-day-ov') === null && document.body) {
         var ov = make('div', 'st-ov', '');
@@ -2817,6 +3650,22 @@ var IHUB_STUDY = (function () {
     mount: mount,
     startDrill: startDrill,
     startQuiz: startQuiz,
+    startExam: startExam,
+    examPick: examPick,
+    examSubmit: examSubmit,
+    examTick: examTick,
+    examQuestions: examQuestions,
+    examOutcome: examOutcome,
+    examBreakdown: examBreakdown,
+    backupBuild: backupBuild,
+    backupParse: backupParse,
+    backupRestore: backupRestore,
+    importBackupText: importBackupText,
+    studyPlan: studyPlan,
+    studyPlanHtml: studyPlanHtml,
+    setStudyPlanDate: setStudyPlanDate,
+    planDateRead: planDateRead,
+    daysUntil: daysUntil,
     openExamDay: openExamDay,
     deckImportText: deckImportText,
     readinessRows: readinessRows,
