@@ -30,6 +30,8 @@ Both test suites check that every page copy matches the module and fail with the
 
 What the three exam pages count over a lifetime - questions answered, answers right, the per-topic scores and days studied - is not written as answers happen. It is a fold over `state.base` (a checkpoint) and `state.reviewHistory` (the answer log), in `ihub_stats.js`.
 
+Days studied before this upgrade are not recovered: a profile saved before the checkpoint existed starts its day set empty, so only days still in its retained answer log count.
+
 `IHUB_STATS.apply(state, qidTopics())` is the only writer: the answer handlers push their log entry and then call it, `load()` calls it after migrating a save written before the checkpoint existed, and every repaint calls it again. `save()` folds the entries it drops when the log hits its 500-entry limit into `state.base`, so trimming the log no longer loses lifetime totals or days studied.
 
 The same call derives the confidence mirrors: `state.topicGuessed` and `state.topicSkipped` are the sum of the `guessed` and `skips` each `state.srs` record already carries, over the page's question-id-to-topic map (`qidTopics()`, built once from `BANK`). A record whose question is no longer in the bank counts toward no topic. The prompt counters (`confAsked`, `confAnswered`, `confSkipped`) are still updated as answers happen, because they count interactions rather than answers.

@@ -77,9 +77,9 @@ var IHUB_CONF = (function () {
     guessed: 'I guessed',
     skip: 'Skip',
     change: 'Change',
-    hint: function (ok) {
+    hint: function () {
       return 'Answer and explanation stay hidden until you choose. ' +
-        (ok ? 'A guess does not move this question up the review schedule.' : 'A guess is recorded in your report.');
+        'A guess is recorded in your report.';
     },
     note: function (choice, ok) {
       if (choice === 'guessed') return ok ? 'Marked guessed. It comes back on its current step, not one higher.' : 'Marked guessed.';
@@ -132,6 +132,16 @@ var IHUB_CONF = (function () {
         m[id] = r;
       }
     } catch (e) {}
+    /* A wrong answer is already on the review list. Its choice records how the
+       student got there: a guessed miss is a guess, and a miss marked known is
+       still a miss until a correct answer marked known clears it. */
+    if (!ctx.ok) try {
+      var wm = env.all(), wid = ctx.q ? env.qid(ctx.q) : null, wr = wid ? wm[wid] : null;
+      if (wr) {
+        wr.lastConf = choice === 'guessed' ? 'guessed' : 'missed';
+        wm[wid] = wr;
+      }
+    } catch (e) {}
     return choice;
   }
 
@@ -155,7 +165,8 @@ var IHUB_CONF = (function () {
             var base = ctx.prevB == null ? 0 : ctx.prevB;
             r.b = base;
             r.due = Date.now() + Math.min(env.days[base], 1) * 86400000;
-            r.lastConf = 'skipped';
+            /* A skip never clears an earlier miss or guess. */
+            if (r.lastConf !== 'guessed' && r.lastConf !== 'missed') r.lastConf = 'skipped';
           }
           m[id] = r;
         }

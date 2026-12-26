@@ -84,6 +84,13 @@ for (let i = 0; i < 1200; i++) {
 }
 assert.equal(s.reviewHistory.length, STATS.LIMIT);
 assert.equal(s.total, 1200, 'the lifetime total survives 700 trimmed answers');
+
+/* Right after a trim the log is exactly at its limit, so dropping an extra
+   entry cannot slip past a check taken at the end of a longer loop. */
+const justTrimmed = { ...blank(), reviewHistory: all.slice(0, STATS.LIMIT + 1).map((e) => ({ ...e })) };
+STATS.trim(justTrimmed);
+assert.equal(justTrimmed.reviewHistory.length, STATS.LIMIT, 'a trim keeps exactly 500 entries');
+assert.equal(justTrimmed.reviewHistory[0].id, 1, 'the trim drops only the entries over the limit');
 assert.equal(STATS.days(s), Object.keys(reference(all).days).length, 'days studied counts the trimmed history too');
 
 /* The checkpoint does the work: a state saved before the trim and the same
@@ -223,10 +230,14 @@ assert.deepEqual(s.topicScores, { A: { total: 1, correct: 1 } });
 assert.equal(STATS.days(s), 0, 'an entry with no timestamp adds no day');
 
 /* The three pages never count by hand again, and carry the current copy. */
+const handCount = /(?:\+\+|--)\s*state\.(total|correct)\b|\bstate\.(total|correct)\s*(?:\+\+|--|\+=|-=)|state\.(total|correct)\s*=\s*state\.(total|correct)\s*[+\-]/;
+assert.equal(handCount.test('++state.total'), true, 'the hand-count gate catches ++state.total');
+assert.equal(handCount.test('state.total=state.total+1'), true, 'the hand-count gate catches state.total=state.total+1');
+assert.equal(handCount.test('state.correct--'), true, 'the hand-count gate catches state.correct--');
 assert.equal(/<\/script/i.test(source), false, 'the module cannot close a page script block');
 for (const page of PAGES) {
   const html = fs.readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
-  assert.equal(/state\.(total|correct)\s*(\+\+|--|\+=|-=)/.test(html), false, `${page} does not count answers by hand`);
+  assert.equal(handCount.test(html), false, `${page} does not count answers by hand`);
   assert.equal(/state\.topicScores\[[^\]]+\]\s*\.(total|correct)\s*(\+\+|\+=|-=)/.test(html), false, `${page} does not count topic scores by hand`);
   assert.equal(html.includes('reviewHistory.slice(-500)'), false, `${page} lets the fold trim the log`);
   assert.match(html, /IHUB_STATS\.trim\(state\);/, `${page} trims through the layer`);
@@ -236,6 +247,7 @@ for (const page of PAGES) {
   assert.match(html, /IHUB_STATS\.apply\(state,qidTopics\(\)\);/, `${page} applies the fold with the question topics`);
   assert.match(html, /function qidTopics\(/, `${page} maps a question id to its topic`);
   assert.match(html, /function cardTerms\(/, `${page} lists the deck terms it keeps records for`);
+  assert.match(html, /function progDaysStudied\(\)\{ ?return IHUB_STATS\.days\(state\); ?\}/, `${page} counts days studied through the checkpoint`);
   assert.equal((html.match(/IHUB_STATS\.apply\(state,qidTopics\(\)\);/g) || []).length >= 3, true, `${page} applies the fold on load, on every answer and on every repaint`);
   assert.equal(/state\.topicGuessed\[[^\]]+\]\s*(=[^=]|\+\+|--|-=|\+=)/.test(html), false, `${page} never counts guesses by hand`);
   assert.equal(/state\.topicSkipped\[[^\]]+\]\s*(=[^=]|\+\+|--|-=|\+=)/.test(html), false, `${page} never counts skips by hand`);

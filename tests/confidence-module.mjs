@@ -101,6 +101,21 @@ assert.equal(state.confAnswered, 1);
 assert.deepEqual(Object.keys(srs4), []);
 assert.equal(state.reviewHistory[0].conf, 'guessed');
 
+/* A guessed miss is stored as a guess on the question. */
+state = blank();
+const srsW = { q4b: { b: 0, seen: 1, missed: 1, due: 0 } };
+state.reviewHistory = [{ id: 31 }];
+CONF.choose(state, { id: 31, ok: false, q: { question: 'q4b', topic: 'T' }, prevB: null }, 'guessed', null, env(srsW));
+assert.equal(srsW.q4b.lastConf, 'guessed', 'a guessed miss is stored as guessed');
+assert.equal(state.confAnswered, 1, 'the guessed miss is counted as answered confidence');
+
+/* A miss marked known is still a miss on the question. */
+state = blank();
+const srsW2 = { q4c: { b: 0, seen: 1, missed: 1, due: 0, lastConf: 'missed' } };
+state.reviewHistory = [{ id: 32 }];
+CONF.choose(state, { id: 32, ok: false, q: { question: 'q4c', topic: 'T' }, prevB: null }, 'knew', null, env(srsW2));
+assert.equal(srsW2.q4c.lastConf, 'missed', 'a miss marked known keeps its miss status');
+
 /* A skip with pull sends the question back and remembers the skip. */
 state = blank();
 const srs5 = { q5: { b: 2, due: 0 } };
@@ -122,6 +137,15 @@ CONF.skip(state, ctx5, false, env(srs5));
 assert.equal(srs5.q5.b, 2);
 assert.equal(srs5.q5.due, dueBefore, 'an abandoned prompt does not reschedule');
 assert.equal(srs5.q5.skips, 2);
+
+/* A skip with pull never clears a miss or an earlier guess. */
+for (const kept of ['missed', 'guessed']) {
+  state = blank();
+  const srsKeep = { q5b: { b: 1, due: 0, lastConf: kept } };
+  CONF.skip(state, { id: 12, ok: true, q: { question: 'q5b', topic: 'T' }, prevB: 1 }, true, env(srsKeep));
+  assert.equal(srsKeep.q5b.lastConf, kept, 'a skip keeps an earlier ' + kept + ' on the question');
+  assert.equal(srsKeep.q5b.skips, 1, 'the skip is still counted for a ' + kept + ' question');
+}
 
 /* A skip on a wrong answer counts but cannot subtract knowledge. */
 state = blank();
@@ -174,8 +198,9 @@ assert.deepEqual(
   [CONF.TEXT.question, CONF.TEXT.ariaLabel, CONF.TEXT.knew, CONF.TEXT.guessed, CONF.TEXT.skip, CONF.TEXT.change],
   ['Did you know it, or did you guess?', 'Did you know this answer or guess?', 'I knew it', 'I guessed', 'Skip', 'Change']
 );
-assert.equal(CONF.TEXT.hint(true), 'Answer and explanation stay hidden until you choose. A guess does not move this question up the review schedule.');
-assert.equal(CONF.TEXT.hint(false), 'Answer and explanation stay hidden until you choose. A guess is recorded in your report.');
+assert.equal(CONF.TEXT.hint(true), 'Answer and explanation stay hidden until you choose. A guess is recorded in your report.');
+assert.equal(CONF.TEXT.hint(false), CONF.TEXT.hint(true), 'the prompt hint is the same for right and wrong picks');
+assert.equal(CONF.TEXT.hint(), CONF.TEXT.hint(true), 'the hint does not depend on the result');
 assert.equal(CONF.TEXT.note('guessed', true), 'Marked guessed. It comes back on its current step, not one higher.');
 assert.equal(CONF.TEXT.note('guessed', false), 'Marked guessed.');
 assert.equal(CONF.TEXT.note('knew', true), 'Marked as known.');

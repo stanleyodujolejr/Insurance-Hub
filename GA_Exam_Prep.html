@@ -42,6 +42,7 @@ body{background:#f2f2f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',
 .opt{display:flex;align-items:flex-start;gap:10px;padding:11px 13px;border:1.5px solid #e0e0e0;border-radius:9px;cursor:pointer;font-size:14px;color:#1a1a1a;line-height:1.5;background:#fff;text-align:left;width:100%}
 .opt.correct{background:#e8f5e0;border-color:#3B6D11;color:#1d4209}
 .opt.wrong{background:#fce8e8;border-color:#A32D2D;color:#501313}
+.opt.picked{background:#e8f0fe;border-color:#1B6F50}
 .opt.reveal-correct{background:#e8f5e0;border-color:#3B6D11;color:#1d4209}
 .opt-letter{font-weight:700;min-width:18px;flex-shrink:0}
 .explanation{margin-top:12px;padding:12px 14px;background:#e8f0fe;border-left:3px solid #1B6F50;border-radius:0 8px 8px 0;font-size:13px;color:#1B3F7A;line-height:1.65}
@@ -185,6 +186,7 @@ body.coach-open .c-fab-x{opacity:1;transform:rotate(0)}
 [data-theme="dark"] .opt.correct,[data-theme="dark"] .opt.reveal-correct,
 [data-theme="dark"] .review-opt.ro-c{background:#17321a;border-color:#2f7a35;color:#b7edb9}
 [data-theme="dark"] .opt.wrong,[data-theme="dark"] .review-opt.ro-w{background:#3a1a1c;border-color:#8c3a3a;color:#f3b7b7}
+[data-theme="dark"] .opt.picked{background:#1e2b3d;border-color:#1B6F50}
 [data-theme="dark"] .explanation,[data-theme="dark"] .c-def{background:#182437;color:#c6dbf7}
 [data-theme="dark"] .review-expl{background:#1f2531;color:#c3cad6}
 [data-theme="dark"] .weak-info{background:#33270f;color:#f0cf94}
@@ -622,9 +624,9 @@ var IHUB_CONF = (function () {
     guessed: 'I guessed',
     skip: 'Skip',
     change: 'Change',
-    hint: function (ok) {
+    hint: function () {
       return 'Answer and explanation stay hidden until you choose. ' +
-        (ok ? 'A guess does not move this question up the review schedule.' : 'A guess is recorded in your report.');
+        'A guess is recorded in your report.';
     },
     note: function (choice, ok) {
       if (choice === 'guessed') return ok ? 'Marked guessed. It comes back on its current step, not one higher.' : 'Marked guessed.';
@@ -677,6 +679,16 @@ var IHUB_CONF = (function () {
         m[id] = r;
       }
     } catch (e) {}
+    /* A wrong answer is already on the review list. Its choice records how the
+       student got there: a guessed miss is a guess, and a miss marked known is
+       still a miss until a correct answer marked known clears it. */
+    if (!ctx.ok) try {
+      var wm = env.all(), wid = ctx.q ? env.qid(ctx.q) : null, wr = wid ? wm[wid] : null;
+      if (wr) {
+        wr.lastConf = choice === 'guessed' ? 'guessed' : 'missed';
+        wm[wid] = wr;
+      }
+    } catch (e) {}
     return choice;
   }
 
@@ -700,7 +712,8 @@ var IHUB_CONF = (function () {
             var base = ctx.prevB == null ? 0 : ctx.prevB;
             r.b = base;
             r.due = Date.now() + Math.min(env.days[base], 1) * 86400000;
-            r.lastConf = 'skipped';
+            /* A skip never clears an earlier miss or guess. */
+            if (r.lastConf !== 'guessed' && r.lastConf !== 'missed') r.lastConf = 'skipped';
           }
           m[id] = r;
         }
@@ -4071,7 +4084,7 @@ function srsRecord(q,ok,guessed){
     if(guessed){ r.guessed=(r.guessed||0)+1; }
     else { r.b=Math.min(SRS_MAX,(r.b||0)+1); }
   }
-  else  { r.b=0; r.missed=(r.missed||0)+1; }
+  else  { r.b=0; r.missed=(r.missed||0)+1; r.lastConf='missed'; }
   r.last=Date.now();
   r.due=Date.now()+SRS_DAYS[r.b]*86400000;
   m[id]=r;
@@ -4144,6 +4157,8 @@ function cardDeck(n){
 }
 var fcDeck=null;
 function fcStart(){
+  statHold=[];
+  try{updateStats();}catch(e){}
   var con=document.getElementById('questions-container');
   var want=parseInt(document.getElementById('q-count').value)||5;
   var deck=cardDeck(want);
@@ -4663,7 +4678,7 @@ function misconceptionQs(){
   BANK.forEach(function(q){
     if(seen[q.question])return;
     var r=m[qid(q)];if(!r)return;
-    var bad=r.lastConf==='guessed'||(!r.lastConf&&(r.missed||0)>0);
+    var bad=r.lastConf==='guessed'||r.lastConf==='missed'||(!r.lastConf&&(r.missed||0)>0);
     if(bad){seen[q.question]=1;out.push(q);}
   });
   return out;
