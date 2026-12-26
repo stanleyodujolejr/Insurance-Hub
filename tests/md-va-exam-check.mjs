@@ -919,6 +919,117 @@ cardChecks(va, 'VA');
 confidenceChecks(md, 'MD');
 confidenceChecks(va, 'VA');
 
+/* MF2 and MF6: a later miss, and a Skip after an earlier miss or guess, stay in
+   Practice misconceptions. Also covers the MF3 header hold and the MF5 prompt. */
+function extraChecks(page, label) {
+  const st = page.__state();
+  const hist = st.reviewHistory;
+  const clearStore = () => {
+    Object.keys(page.srsAll()).forEach((k) => delete page.srsAll()[k]);
+    hist.length = 0;
+    st.topicGuessed = {}; st.topicSkipped = {}; st.topicSkipped = {};
+  };
+  const inMis = (q) => page.misconceptionQs().some(function (x) { return x.question === q.question; });
+  const open = (q, pick, uid) => {
+    page.practiceSet = { qs: [q], i: 0, label: '', uid: uid, orders: [], picks: [], done: [], revealed: [], confs: [], pend: [] };
+    page.paintPractice();
+    page.ans(null, pick, q.correct, uid + '-0');
+  };
+  const wrongPick = (q) => (q.correct === 'A' ? 'B' : 'A');
+
+  const qKnew = page.__bank[30];
+  clearStore();
+  open(qKnew, qKnew.correct, 'mk1');
+  page.setConfidence('knew');
+  assert.equal(page.srsGet(qKnew).lastConf, 'knew', label + ' knew is recorded on the question');
+  open(qKnew, wrongPick(qKnew), 'mk2');
+  assert.equal(page.srsGet(qKnew).lastConf, 'missed', label + ' a later miss replaces knew');
+  assert.ok(inMis(qKnew), label + ' knew-then-miss stays in misconceptions');
+
+  const qSkip = page.__bank[31];
+  clearStore();
+  open(qSkip, qSkip.correct, 'ms1');
+  page.skipConfidence();
+  assert.equal(page.srsGet(qSkip).lastConf, 'skipped', label + ' a skip on a fresh right answer is skipped');
+  open(qSkip, wrongPick(qSkip), 'ms2');
+  assert.ok(inMis(qSkip), label + ' skipped-then-miss stays in misconceptions');
+
+  const qWrong = page.__bank[32];
+  clearStore();
+  open(qWrong, wrongPick(qWrong), 'mw1');
+  page.setConfidence('guessed');
+  assert.equal(page.srsGet(qWrong).lastConf, 'guessed', label + ' a guessed miss records guessed');
+  assert.ok(inMis(qWrong), label + ' wrong+guessed stays in misconceptions');
+
+  const qMissSkip = page.__bank[33];
+  clearStore();
+  open(qMissSkip, wrongPick(qMissSkip), 'mm1');
+  page.setConfidence('knew');
+  assert.equal(page.srsGet(qMissSkip).lastConf, 'missed', label + ' a miss marked known keeps the miss');
+  open(qMissSkip, qMissSkip.correct, 'mm2');
+  page.skipConfidence();
+  assert.equal(page.srsGet(qMissSkip).lastConf, 'missed', label + ' a skip after a miss keeps the miss');
+  assert.ok(inMis(qMissSkip), label + ' miss-then-right+Skip stays in misconceptions');
+
+  const qGuessSkip = page.__bank[34];
+  clearStore();
+  open(qGuessSkip, qGuessSkip.correct, 'mg1');
+  page.setConfidence('guessed');
+  assert.equal(page.srsGet(qGuessSkip).lastConf, 'guessed', label + ' guessed-right records guessed');
+  open(qGuessSkip, qGuessSkip.correct, 'mg2');
+  page.skipConfidence();
+  assert.equal(page.srsGet(qGuessSkip).lastConf, 'guessed', label + ' a skip after a guessed-right keeps the guess');
+  assert.ok(inMis(qGuessSkip), label + ' guessed-then-right+Skip stays in misconceptions');
+
+  /* MF5: the hint is the same for right and wrong picks, and the missed tag
+     stays hidden while the prompt is open. */
+  const qHint = page.__bank[36];
+  clearStore();
+  page.srsAll()[page.qid(qHint)] = { b: 1, seen: 1, missed: 1, due: 0 };
+  open(qHint, qHint.correct, 'hr1');
+  const rightHtml = page.document.getElementById('questions-container').innerHTML;
+  const rightHint = (rightHtml.match(/<div class="conf-hint">([^<]*)<\/div>/) || [])[1];
+  assert.ok(rightHint, label + ' right pick shows the prompt hint');
+  assert.equal(/srs-tag/.test(rightHtml), false, label + ' missed tag stays hidden while the right prompt is open');
+  page.setConfidence('knew');
+  assert.match(page.document.getElementById('questions-container').innerHTML, /missed 1/, label + ' missed tag shows after the choice');
+
+  clearStore();
+  page.srsAll()[page.qid(qHint)] = { b: 1, seen: 1, missed: 1, due: 0 };
+  open(qHint, wrongPick(qHint), 'hw1');
+  const wrongHtml = page.document.getElementById('questions-container').innerHTML;
+  const wrongHint = (wrongHtml.match(/<div class="conf-hint">([^<]*)<\/div>/) || [])[1];
+  assert.ok(wrongHint, label + ' wrong pick shows the prompt hint');
+  assert.equal(wrongHint, rightHint, label + ' prompt hint is the same for right and wrong picks');
+  assert.equal(/srs-tag/.test(wrongHtml), false, label + ' missed tag stays hidden while the wrong prompt is open');
+
+  /* MF3: starting flashcards releases the header hold the open prompt left. */
+  const qFc = page.__bank[35];
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.topicSkipped = {};
+  hist.length = 0;
+  Object.keys(page.srsAll()).forEach((k) => delete page.srsAll()[k]);
+  st.cards = {};
+  page.statHold.length = 0;
+  open(qFc, qFc.correct, 'fc-hold');
+  assert.equal(page.document.getElementById('stat-total').textContent, 0, label + ' header holds the answered question');
+  page.fcStart();
+  assert.equal(page.statHold.length, 0, label + ' fcStart releases the header hold');
+  assert.equal(page.document.getElementById('stat-total').textContent, st.total, label + ' Done matches total after fcStart');
+
+  /* SF1: the progress report counts days from the checkpoint and the log. */
+  const savedBase = st.base, savedHist = st.reviewHistory;
+  st.base = { n: 0, correct: 0, byTopic: {}, days: { '2025-12-1': 1 } };
+  st.reviewHistory = [{ topic: page.__bank[0].topic, isCorrect: true, ts: Date.UTC(2026, 0, 2) }];
+  try {
+    assert.equal(page.progDaysStudied(), 2, label + ' days studied counts the trimmed checkpoint and the log');
+  } finally {
+    st.base = savedBase; st.reviewHistory = savedHist;
+  }
+}
+
+extraChecks(md, 'MD');
+extraChecks(va, 'VA');
+
 /* A save written before the counter checkpoint loads with the numbers it
    already showed, and saving it again keeps them: the fold reproduces the
    counters rather than replacing them. */

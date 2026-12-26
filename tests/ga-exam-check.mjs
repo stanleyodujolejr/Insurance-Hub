@@ -63,6 +63,9 @@ assert.match(gaHtml, /prog-note/);
 assert.match(gaHtml, /viewport-fit=cover/, 'GA viewport-fit cover');
 assert.equal(/maximum-scale/.test(gaHtml), false, 'GA allows pinch zoom');
 assert.match(gaHtml, /safe-area-inset-bottom/, 'GA safe-area padding');
+assert.match(gaHtml, /\.opt\.picked\{background:#e8f0fe;border-color:#1B6F50\}/, 'GA practice picked option style (light)');
+assert.match(gaHtml, /\[data-theme="dark"\] \.opt\.picked\{background:#1e2b3d;border-color:#1B6F50\}/, 'GA practice picked option style (dark)');
+assert.match(confidenceSource, /hint: function \(\) \{/, 'GA prompt hint ignores the result');
 assert.match(gaHtml, /prefers-reduced-motion/, 'GA reduced motion respected');
 assert.match(gaHtml, /aria-label',IHUB_CONF\.TEXT\.ariaLabel/, 'GA prompt group label');
 assert.match(confidenceSource, /ariaLabel: 'Did you know this answer or guess\?'/, 'GA prompt label text');
@@ -761,6 +764,103 @@ assert.equal(cellBox.oneLine('=X\nY'), '=X | Y');
     try { return JSON.parse(page.__store[k]); } catch (e) { return null; }
   }).filter(function (v) { return v && v.topicGuessed; })[0];
   assert.ok(persisted, 'GA topicGuessed saved');
+})();
+
+
+/* MF2 and MF6: a later miss, and a Skip after an earlier miss or guess, stay in
+   Practice misconceptions. */
+(function gaMisconceptionChecks() {
+  const st = page.__state();
+  const hist = st.reviewHistory;
+  const clear = () => {
+    Object.keys(page.srsAll()).forEach((k) => delete page.srsAll()[k]);
+    hist.length = 0;
+    st.topicGuessed = {}; st.topicSkipped = {};
+  };
+  const inMis = (q) => page.misconceptionQs().some(function (x) { return x.question === q.question; });
+  const entry = (q, ok) => {
+    const e = { id: 'mis-' + hist.length + '-' + q.question.slice(0, 6), topic: q.topic, question: q.question, userAnswer: ok ? q.correct : 'Z', isCorrect: ok, conf: null, ts: Date.now() };
+    hist.push(e); return e;
+  };
+
+  const qKnew = page.__bank[30];
+  clear();
+  let id = page.qid(qKnew), e = entry(qKnew, true);
+  page.srsRecord(qKnew, true, false);
+  page.setConfidence('knew', { id: e.id, q: qKnew, prevB: 0, k: 'ga-mk', ok: true, done: false });
+  assert.equal(page.srsAll()[id].lastConf, 'knew', 'GA knew is recorded on the question');
+  page.srsRecord(qKnew, false);
+  assert.equal(page.srsAll()[id].lastConf, 'missed', 'GA a later miss replaces knew');
+  assert.ok(inMis(qKnew), 'GA knew-then-miss stays in misconceptions');
+
+  const qSkip = page.__bank[31];
+  clear();
+  id = page.qid(qSkip); e = entry(qSkip, true);
+  page.srsRecord(qSkip, true, false);
+  page.confSkipped({ id: e.id, q: qSkip, prevB: 0, ok: true }, true);
+  assert.equal(page.srsAll()[id].lastConf, 'skipped', 'GA a skip on a fresh right answer is skipped');
+  page.srsRecord(qSkip, false);
+  assert.ok(inMis(qSkip), 'GA skipped-then-miss stays in misconceptions');
+
+  const qWrong = page.__bank[32];
+  clear();
+  page.srsRecord(qWrong, false);
+  e = entry(qWrong, false);
+  page.setConfidence('guessed', { id: e.id, q: qWrong, prevB: null, k: 'ga-mw', ok: false, done: false });
+  assert.equal(page.srsAll()[page.qid(qWrong)].lastConf, 'guessed', 'GA a guessed miss records guessed');
+  assert.ok(inMis(qWrong), 'GA wrong+guessed stays in misconceptions');
+
+  const qMissSkip = page.__bank[33];
+  clear();
+  page.srsRecord(qMissSkip, false);
+  e = entry(qMissSkip, true);
+  page.srsRecord(qMissSkip, true, false);
+  page.confSkipped({ id: e.id, q: qMissSkip, prevB: 0, ok: true }, true);
+  assert.equal(page.srsAll()[page.qid(qMissSkip)].lastConf, 'missed', 'GA a skip after a miss keeps the miss');
+  assert.ok(inMis(qMissSkip), 'GA miss-then-right+Skip stays in misconceptions');
+
+  const qGuessSkip = page.__bank[34];
+  clear();
+  page.srsRecord(qGuessSkip, true, false);
+  e = entry(qGuessSkip, true);
+  page.setConfidence('guessed', { id: e.id, q: qGuessSkip, prevB: 0, k: 'ga-mg', ok: true, done: false });
+  assert.equal(page.srsAll()[page.qid(qGuessSkip)].lastConf, 'guessed', 'GA guessed-right records guessed');
+  page.srsRecord(qGuessSkip, true, false);
+  page.confSkipped({ id: entry(qGuessSkip, true).id, q: qGuessSkip, prevB: 1, ok: true }, true);
+  assert.equal(page.srsAll()[page.qid(qGuessSkip)].lastConf, 'guessed', 'GA a skip after a guessed-right keeps the guess');
+  assert.ok(inMis(qGuessSkip), 'GA guessed-then-right+Skip stays in misconceptions');
+  clear();
+})();
+
+/* MF3: starting flashcards releases the header hold the open prompt left. */
+(function gaFcStartHold() {
+  const st = page.__state();
+  const q = page.__bank[35];
+  st.total = 0; st.correct = 0; st.streak = 0; st.topicScores = {}; st.topicGuessed = {}; st.topicSkipped = {};
+  st.reviewHistory.length = 0;
+  Object.keys(page.srsAll()).forEach((k) => delete page.srsAll()[k]);
+  const realAsk = page.askConfidence;
+  page.askConfidence = function () { return true; };
+  page.__qdb['fc-hold-0'] = q;
+  page.ans(null, q.correct, q.correct, 'fc-hold-0');
+  assert.equal(page.document.getElementById('stat-total').textContent, 0, 'GA header holds the answered question');
+  page.fcStart();
+  assert.equal(page.statHold.length, 0, 'GA fcStart releases the header hold');
+  assert.equal(page.document.getElementById('stat-total').textContent, st.total, 'GA Done matches total after fcStart');
+  page.askConfidence = realAsk;
+})();
+
+/* SF1: the progress report counts days from the checkpoint and the log. */
+(function gaDaysRollover() {
+  const st = page.__state();
+  const savedBase = st.base, savedHist = st.reviewHistory;
+  st.base = { n: 0, correct: 0, byTopic: {}, days: { '2025-12-1': 1 } };
+  st.reviewHistory = [{ topic: page.__bank[0].topic, isCorrect: true, ts: Date.UTC(2026, 0, 2) }];
+  try {
+    assert.equal(page.progDaysStudied(), 2, 'GA days studied counts the trimmed checkpoint and the log');
+  } finally {
+    st.base = savedBase; st.reviewHistory = savedHist;
+  }
 })();
 
 const cards = page.__state();
